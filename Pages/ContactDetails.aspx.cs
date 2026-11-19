@@ -2226,7 +2226,11 @@ namespace TrackerSQL.Pages
                 showLovers = loversStatus.FeatureEnabled;
                 int orderCount = loversStatus.WooOrderCount;
                 if (lblWooOrderCount != null)
-                    lblWooOrderCount.Text = orderCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                {
+                    lblWooOrderCount.Text = loversStatus.ImportedOrderCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + " imported (" + orderCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " completed)";
+                    lblWooOrderCount.ToolTip = loversStatus.StatusTooltip ?? string.Empty;
+                }
                 if (lblWooOrderThreshold != null)
                     lblWooOrderThreshold.Text = loversStatus.OrderThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 if (lblWooCustomerInfo != null)
@@ -2249,11 +2253,13 @@ namespace TrackerSQL.Pages
                 btnQuaffeeCheckWoo.Visible = showLovers;
             if (btnQuaffeeInviteMember != null)
                 btnQuaffeeInviteMember.Visible = showLovers && loversStatus != null
-                    && loversStatus.ThresholdMet && !loversStatus.QuaffeeLoversMember;
+                    && loversStatus.ThresholdMet && !loversStatus.WelcomeEmailSentUtc.HasValue;
             if (btnQuaffeeForceMember != null)
                 btnQuaffeeForceMember.Visible = showLovers && loversStatus != null && !loversStatus.QuaffeeLoversMember;
             if (btnQuaffeeDisableMember != null)
-                btnQuaffeeDisableMember.Visible = showLovers && loversStatus != null && loversStatus.QuaffeeLoversMember;
+                btnQuaffeeDisableMember.Visible = showLovers && loversStatus != null
+                    && (loversStatus.QuaffeeLoversMember || loversStatus.AlreadyMemberOnWoo
+                        || (loversStatus.WooCustomerId.HasValue && loversStatus.WooCustomerId.Value > 0));
 
             if (!showLovers || lblQuaffeeLoversStatus == null || loversStatus == null)
             {

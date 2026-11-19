@@ -670,6 +670,9 @@ Disabled recurring orders:
   <data name="Order.NoTempOrderFound" xml:space="preserve">
     <value>No temporary order found</value>
   </data>
+  <data name="Order.TempOrderWrongUser" xml:space="preserve">
+    <value>This Order Done session belongs to another user. Return to the Delivery Sheet and open Done again.</value>
+  </data>
   <data name="Order.NotFound" xml:space="preserve">
     <value>Order not found</value>
   </data>
@@ -1650,5 +1653,95 @@ When you continue, Tracker will create companion database tables (orders and ite
   </data>
   <data name="WooCommerce.MapTestResolveFailed" xml:space="preserve">
     <value>Could not resolve: {0}</value>
+  </data>
+  <data name="WooCommerce.ImportDatesHeader" xml:space="preserve">
+    <value>Woo import date logic for Woo #{0}, contact {1}</value>
+  </data>
+  <data name="WooCommerce.ImportDatesArea" xml:space="preserve">
+    <value>Area {0} (#{1}) from {2}</value>
+  </data>
+  <data name="WooCommerce.ImportDatesNoArea" xml:space="preserve">
+    <value>No Tracker area on the contact or Woo address</value>
+  </data>
+  <data name="WooCommerce.ImportDatesPrepRules" xml:space="preserve">
+    <value>Area prep days: {0}</value>
+  </data>
+  <data name="WooCommerce.ImportDatesNoPrepRules" xml:space="preserve">
+    <value>Area has no prep days in AreaPrepDaysTbl</value>
+  </data>
+  <data name="WooCommerce.ImportDatesAreaCalendar" xml:space="preserve">
+    <value>Area prep calendar: prep {0:yyyy-MM-dd} ({1}), delivery {2:yyyy-MM-dd} ({3})</value>
+  </data>
+  <data name="WooCommerce.ImportDatesNoAreaCalendar" xml:space="preserve">
+    <value>Area prep calendar has no next prep/delivery dates</value>
+  </data>
+  <data name="WooCommerce.ImportDatesPromise" xml:space="preserve">
+    <value>Website {0} promise: {1:yyyy-MM-dd} ({2}){3}</value>
+  </data>
+  <data name="WooCommerce.ImportDatesNoPromise" xml:space="preserve">
+    <value>No website delivery/dispatch promise for this area at {0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="WooCommerce.ImportDatesChosenPromise" xml:space="preserve">
+    <value>Using website promise for delivery/dispatch {0:yyyy-MM-dd} ({1}); prep {2:yyyy-MM-dd} ({3}) from the area's prep days</value>
+  </data>
+  <data name="WooCommerce.ImportDatesChosenCalendar" xml:space="preserve">
+    <value>Using area prep calendar (no matching website promise): prep {0:yyyy-MM-dd} ({1}), delivery {2:yyyy-MM-dd} ({3})</value>
+  </data>
+  <data name="WooCommerce.ImportDatesFallback" xml:space="preserve">
+    <value>Generic roast-day fallback: prep {0:yyyy-MM-dd} ({1}), delivery {2:yyyy-MM-dd} ({3})</value>
+  </data>
+  <data name="WooCommerce.ImportDatesException" xml:space="preserve">
+    <value>Date logic failed ({0}); using generic roast-day fallback</value>
+  </data>
+  <data name="WooCommerce.ImportDatesKeptExisting" xml:space="preserve">
+    <value>Refresh import: kept existing prep {0:yyyy-MM-dd} and delivery {1:yyyy-MM-dd}</value>
+  </data>
+  <data name="WooCommerce.ImportDatesContactFallback" xml:space="preserve">
+    <value>No resolved area; used contact schedule: prep {0:yyyy-MM-dd} ({1}), delivery {2:yyyy-MM-dd} ({3})</value>
+  </data>
+  <data name="WooCommerce.ImportDatesAreaMoved" xml:space="preserve">
+    <value>Shipping address moved: area {0} (#{1}) → {2} (#{3})</value>
+  </data>
+  <data name="WooCommerce.ImportDatesKeptContactArea" xml:space="preserve">
+    <value>Kept contact area {0} (#{1}); Woo postcode default is {2} (#{3}) because the address did not change</value>
+  </data>
+  <data name="WooCommerce.ImportAgentCollectToDelivery" xml:space="preserve">
+    <value>Woo order is delivery; contact default was Collection — Delivered By set to {0}</value>
+  </data>
+  <data name="QuaffeeLovers.InvitePrompt" xml:space="preserve">
+    <value>They now have {0} completed shop order(s) (threshold {1}). Invite them as a Quaffee Lovers member? The member discount will apply to their next shop order, not this one.</value>
+  </data>
+  <data name="QuaffeeLovers.InviteAfterDoneConfirm" xml:space="preserve">
+    <value>Send the Quaffee Lovers welcome email now? They have {0} completed shop order(s) (threshold {1}). The member discount applies to their next shop order.</value>
+  </data>
+  <data name="QuaffeeLovers.InviteConfirm" xml:space="preserve">
+    <value>Grant the shop member role and send the welcome email? The member discount applies to their next shop order.</value>
+  </data>
+  <data name="QuaffeeLovers.InviteButton" xml:space="preserve">
+    <value>Invite Member</value>
+  </data>
+  <data name="QuaffeeLovers.LaterButton" xml:space="preserve">
+    <value>Not Now</value>
+  </data>
+  <data name="QuaffeeLovers.InviteSent" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="QuaffeeLovers.InviteFailed" xml:space="preserve">
+    <value>Could not invite this contact: {0}</value>
+  </data>
+  <data name="QuaffeeLovers.InviteDeferred" xml:space="preserve">
+    <value>They remain on the Quaffee Lovers invite list. You can invite them later from Quaffee Lovers or Contact Details.</value>
+  </data>
+  <data name="QuaffeeLovers.InviteTitle" xml:space="preserve">
+    <value>Quaffee Lovers</value>
+  </data>
+  <data name="QuaffeeLovers.InviteTestMode" xml:space="preserve">
+    <value>Email test mode is on. The welcome was sent to {0}, not to this contact. They were not marked as a member and the shop role was not changed.</value>
+  </data>
+  <data name="QuaffeeLovers.InviteWelcomeFailed" xml:space="preserve">
+    <value>Welcome email failed: {0} They were not marked as a member and the shop role was not changed.</value>
+  </data>
+  <data name="QuaffeeLovers.InviteRoleFailedAfterWelcome" xml:space="preserve">
+    <value>Welcome email sent, but the shop member role could not be set: {0}</value>
   </data>
 </root>

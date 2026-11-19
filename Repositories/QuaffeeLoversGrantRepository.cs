@@ -98,6 +98,7 @@ FROM (
     FROM dbo.WooOrderInfoTbl w
     INNER JOIN dbo.OrdersTbl o ON o.OrderID = w.OrderID
     WHERE o.ContactID > 0 AND o.ContactID <> @Sundry
+      AND ISNULL(o.Done, 0) = 1
     GROUP BY o.ContactID
     HAVING COUNT(DISTINCT w.OrderID) >= @Threshold
 ) cnt
@@ -105,6 +106,7 @@ INNER JOIN dbo.ContactsTbl c ON c.ContactID = cnt.ContactID
 LEFT JOIN dbo.QuaffeeLoversGrantTbl g ON g.ContactID = c.ContactID
 LEFT JOIN dbo.WooContactInfoTbl wc ON wc.ContactID = c.ContactID
 WHERE (g.DismissedUtc IS NULL)
+  AND (g.WelcomeEmailSentUtc IS NULL)
 ORDER BY cnt.WooOrderCount DESC, c.CompanyName";
 
             var ps = new List<DBParameter>

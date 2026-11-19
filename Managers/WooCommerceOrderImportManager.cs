@@ -677,12 +677,14 @@ namespace TrackerSQL.Managers
                 postcodeDiff = true;
             bool areaFill = (!contact.AreaID.HasValue || contact.AreaID.Value <= 0)
                 && areaForDiff?.AreaID != null && areaForDiff.AreaID.Value > 0;
+            bool addressMoved = !addressMatches || postcodeDiff;
+            bool areaMoved = ShouldAdoptWooArea(contact, areaForDiff?.AreaID, addressMoved);
             bool careOfOnly = !string.IsNullOrWhiteSpace(wooCompany)
                 && !IsUpdateCompanyNameMode(companyMode)
                 && !NormEquals(contact.CompanyName, wooCompany)
                 && !BillingAlreadyHasCareOf(contact.BillingAddress, wooCompany);
 
-            offer.OfferAddress = !addressMatches || postcodeDiff || areaFill || careOfOnly;
+            offer.OfferAddress = !addressMatches || postcodeDiff || areaFill || areaMoved || careOfOnly;
             if (offer.OfferAddress)
             {
                 offer.AddressFrom = TruncateNoteValue(contact.BillingAddress, 60);
@@ -863,15 +865,10 @@ namespace TrackerSQL.Managers
             if (options.UpdateAddress)
             {
                 var areaResult = _areaManager.ResolveArea(ship.Postcode, ship.Suburb, ship.State);
+                bool addressMoved = IsShippingAddressMoved(contact, order, ship, areaResult?.AreaName);
+                ApplyAreaAndDeliveryDefaults(contact, order, areaResult, addressMoved, changeParts);
                 string areaName = GetContactAreaName(contact);
-                if ((!contact.AreaID.HasValue || contact.AreaID.Value <= 0) && areaResult?.AreaID != null)
-                {
-                    contact.AreaID = areaResult.AreaID;
-                    contact.PreferredAgentID = ResolveDeliveryPersonForArea(areaResult);
-                    areaName = areaResult.AreaName;
-                    changeParts.Add("area → " + (areaName ?? ("#" + areaResult.AreaID)));
-                }
-                else if (string.IsNullOrWhiteSpace(areaName) && areaResult != null)
+                if (string.IsNullOrWhiteSpace(areaName) && areaResult != null)
                     areaName = areaResult.AreaName;
 
                 string careOf = null;
@@ -900,6 +897,11 @@ namespace TrackerSQL.Managers
                 if (!string.IsNullOrWhiteSpace(ship.Country))
                     contact.CountryOrRegion = ship.Country;
 
+            }
+            else
+            {
+                var areaResult = _areaManager.ResolveArea(ship.Postcode, ship.Suburb, ship.State);
+                ApplyAreaAndDeliveryDefaults(contact, order, areaResult, addressMoved: false, changeParts);
             }
 
             if (options.UpdatePhone)
@@ -1961,15 +1963,34 @@ namespace TrackerSQL.Managers
                     : "phone " + oldPhone + " → " + newPhone);
             }
 
-            bool contactMissingArea = !contact.AreaID.HasValue || contact.AreaID.Value <= 0;
-            bool wooHasArea = wooResolvedAreaId.HasValue && wooResolvedAreaId.Value > 0;
-            // Only nudge area when the contact has none — do not keep re-offering when
-            // Tracker already has a different area than the postcode default.
-            if (contactMissingArea && wooHasArea)
+            bool addressMoved = !addressMatches
+                || (!string.IsNullOrWhiteSpace(oldPost) && !string.IsNullOrWhiteSpace(wooPostcode)
+                    && !NormEquals(oldPost, wooPostcode))
+                || (string.IsNullOrWhiteSpace(oldPost) && !string.IsNullOrWhiteSpace(wooPostcode));
+            if (ShouldAdoptWooArea(contact, wooResolvedAreaId, addressMoved))
             {
-                parts.Add("area → " + (string.IsNullOrWhiteSpace(wooAreaName)
+                string fromArea = GetContactAreaName(contact);
+                if (string.IsNullOrWhiteSpace(fromArea) && contact.AreaID.HasValue && contact.AreaID.Value > 0)
+                    fromArea = "#" + contact.AreaID.Value.ToString(CultureInfo.InvariantCulture);
+                string toArea = string.IsNullOrWhiteSpace(wooAreaName)
                     ? ("#" + wooResolvedAreaId.Value.ToString(CultureInfo.InvariantCulture))
-                    : wooAreaName.Trim()));
+                    : wooAreaName.Trim();
+                parts.Add(string.IsNullOrWhiteSpace(fromArea)
+                    ? "area → " + toArea
+                    : "area " + fromArea + " → " + toArea);
+            }
+
+            if (!IsWooOrderCollect(order) && IsCollectionDeliveryPerson(contact.PreferredAgentID))
+            {
+                int? areaForDriver = ShouldAdoptWooArea(contact, wooResolvedAreaId, addressMoved)
+                    ? wooResolvedAreaId
+                    : contact.AreaID;
+                int deliveryId = ResolveNonCollectDeliveryPersonId(areaForDriver, null);
+                if (deliveryId > 0 && !IsCollectionDeliveryPerson(deliveryId))
+                {
+                    parts.Add("delivery by " + PersonLabel(contact.PreferredAgentID)
+                        + " → " + PersonLabel(deliveryId));
+                }
             }
 
             if (ship != null)
@@ -2024,16 +2045,11 @@ namespace TrackerSQL.Managers
         {
             WooImportAddressConfig config = AddressConfig;
             var areaResult = _areaManager.ResolveArea(ship.Postcode, ship.Suburb, ship.State);
+            bool addressMoved = IsShippingAddressMoved(contact, order, ship, areaResult?.AreaName);
+            ApplyAreaAndDeliveryDefaults(contact, order, areaResult, addressMoved, changeParts);
 
-            // Prefer keeping an existing Tracker area; only fill area when missing.
             string areaName = GetContactAreaName(contact);
-            if ((!contact.AreaID.HasValue || contact.AreaID.Value <= 0) && areaResult?.AreaID != null)
-            {
-                contact.AreaID = areaResult.AreaID;
-                contact.PreferredAgentID = ResolveDeliveryPersonForArea(areaResult);
-                areaName = areaResult.AreaName;
-            }
-            else if (string.IsNullOrWhiteSpace(areaName) && areaResult != null)
+            if (string.IsNullOrWhiteSpace(areaName) && areaResult != null)
                 areaName = areaResult.AreaName;
 
             string companyMode = ResolveCompanyNameMode(companyNameModeOverride);
@@ -2156,26 +2172,173 @@ namespace TrackerSQL.Managers
             return _areasRepo.GetAreaName(contact.AreaID.Value);
         }
 
+        /// <summary>
+        /// True when Woo shipping is a different place than the stored contact address
+        /// (postcode or formatted billing address).
+        /// </summary>
+        private bool IsShippingAddressMoved(Contact contact, WooOrderDto order, WooAddressDto ship, string wooAreaName)
+        {
+            if (contact == null || ship == null)
+                return false;
+
+            WooImportAddressConfig config = AddressConfig;
+            string contactAreaName = GetContactAreaName(contact);
+            string careOf = ResolveCareOfCompany(contact, order, ship, null);
+            bool addressMatches = WooImportAddressHelper.BillingAddressesMatch(
+                contact.BillingAddress, ship, config, contactAreaName, wooAreaName, careOf);
+
+            string wooPostcode = NormalizePostcode(ship.Postcode);
+            string oldPost = (contact.PostalCode ?? string.Empty).Trim();
+            bool postcodeDiff = !string.IsNullOrWhiteSpace(oldPost)
+                && !string.IsNullOrWhiteSpace(wooPostcode)
+                && !NormEquals(oldPost, wooPostcode);
+            bool postcodeFilled = string.IsNullOrWhiteSpace(oldPost) && !string.IsNullOrWhiteSpace(wooPostcode);
+            return !addressMatches || postcodeDiff || postcodeFilled;
+        }
+
+        /// <summary>
+        /// Use the Woo-resolved area when the contact has none, or the shipping address
+        /// has actually moved to a different area. Keep a staff-set area if the address
+        /// is unchanged (postcode default can differ from the chosen suburb area).
+        /// </summary>
+        private static bool ShouldAdoptWooArea(Contact contact, int? wooAreaId, bool addressMoved)
+        {
+            if (!wooAreaId.HasValue || wooAreaId.Value <= 0)
+                return false;
+            if (contact == null || !contact.AreaID.HasValue || contact.AreaID.Value <= 0)
+                return true;
+            if (contact.AreaID.Value == wooAreaId.Value)
+                return false;
+            return addressMoved;
+        }
+
+        private void ApplyAreaAndDeliveryDefaults(
+            Contact contact,
+            WooOrderDto order,
+            WooAreaResolveResult areaResult,
+            bool addressMoved,
+            List<string> changeParts)
+        {
+            if (contact == null)
+                return;
+
+            bool wooIsCollect = IsWooOrderCollect(order);
+            int? wooAreaId = areaResult?.AreaID;
+            string wooAreaName = areaResult?.AreaName;
+            bool adoptedArea = false;
+
+            if (ShouldAdoptWooArea(contact, wooAreaId, addressMoved))
+            {
+                string fromName = GetContactAreaName(contact);
+                int fromId = contact.AreaID.GetValueOrDefault();
+                contact.AreaID = wooAreaId;
+                adoptedArea = true;
+                string toName = string.IsNullOrWhiteSpace(wooAreaName)
+                    ? ("#" + wooAreaId.Value.ToString(CultureInfo.InvariantCulture))
+                    : wooAreaName.Trim();
+                string fromLabel = string.IsNullOrWhiteSpace(fromName)
+                    ? (fromId > 0 ? "#" + fromId.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                    : fromName;
+                if (changeParts != null)
+                {
+                    changeParts.Add(string.IsNullOrWhiteSpace(fromLabel)
+                        ? "area → " + toName
+                        : "area " + fromLabel + " → " + toName);
+                }
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo, MessageProvider.Format(
+                    MessageKeys.WooCommerce.ImportDatesAreaMoved,
+                    string.IsNullOrWhiteSpace(fromLabel) ? "(none)" : fromLabel,
+                    fromId,
+                    toName,
+                    wooAreaId.Value));
+            }
+
+            if (wooIsCollect)
+                return;
+
+            int? areaForDriver = contact.AreaID;
+            if (!areaForDriver.HasValue || areaForDriver.Value <= 0)
+                areaForDriver = wooAreaId;
+            int deliveryId = ResolveNonCollectDeliveryPersonId(areaForDriver, areaResult);
+            if (deliveryId <= 0 || IsCollectionDeliveryPerson(deliveryId))
+                return;
+
+            bool wasCollect = IsCollectionDeliveryPerson(contact.PreferredAgentID);
+            bool areaNeedsDriver = adoptedArea
+                && (!contact.PreferredAgentID.HasValue
+                    || contact.PreferredAgentID.Value <= 0
+                    || contact.PreferredAgentID.Value != deliveryId);
+
+            if (!wasCollect && !areaNeedsDriver)
+                return;
+            if (contact.PreferredAgentID.GetValueOrDefault() == deliveryId)
+                return;
+
+            string fromPerson = PersonLabel(contact.PreferredAgentID);
+            contact.PreferredAgentID = deliveryId;
+            string toPerson = PersonLabel(deliveryId);
+            if (changeParts != null)
+                changeParts.Add("delivery by " + fromPerson + " → " + toPerson);
+            if (wasCollect)
+            {
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo, MessageProvider.Format(
+                    MessageKeys.WooCommerce.ImportAgentCollectToDelivery, toPerson));
+            }
+        }
+
+        private static string GetWooShippingMethodTitle(WooOrderDto order)
+        {
+            return order?.ShippingLines?.FirstOrDefault()?.MethodTitle ?? string.Empty;
+        }
+
+        private bool IsWooOrderCollect(WooOrderDto order)
+        {
+            string title = GetWooShippingMethodTitle(order);
+            int? mapped = _areaManager.ResolveDeliveryPersonForShippingMethod(title);
+            return IsWooCollectShippingMethod(title, mapped);
+        }
+
+        private string PersonLabel(int? personId)
+        {
+            if (!personId.HasValue || personId.Value <= 0)
+                return "none";
+            if (personId.Value == SystemConstants.DeliveryConstants.CollectionID)
+                return SystemConstants.DeliveryConstants.CollectionIDStr;
+            Person person = _personsRepo.GetById(personId.Value);
+            if (person == null)
+                return "#" + personId.Value.ToString(CultureInfo.InvariantCulture);
+            if (!string.IsNullOrWhiteSpace(person.Abbreviation))
+                return person.Abbreviation.Trim();
+            if (!string.IsNullOrWhiteSpace(person.PersonName))
+                return person.PersonName.Trim();
+            return "#" + personId.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
         private void ResolveDeliveryPreview(WooOrderDto order, WooOrderImportPreviewRow preview, WooAddressDto ship)
         {
-            WooAreaResolveResult areaResult = null;
             Contact matched = null;
             if (preview.MatchedContactId.HasValue && preview.MatchedContactId.Value > 0)
                 matched = _contactsRepo.GetById(preview.MatchedContactId.Value);
 
-            if (matched?.AreaID != null && matched.AreaID.Value > 0)
+            WooAreaResolveResult areaResult = _areaManager.ResolveArea(ship.Postcode, ship.Suburb, ship.State);
+            bool addressMoved = matched != null
+                && IsShippingAddressMoved(matched, order, ship, areaResult?.AreaName);
+            bool adoptWoo = ShouldAdoptWooArea(matched, areaResult?.AreaID, addressMoved);
+
+            if (adoptWoo && areaResult?.AreaID != null && areaResult.AreaID.Value > 0)
+            {
+                preview.ResolvedAreaId = areaResult.AreaID;
+                preview.ResolvedAreaName = areaResult.AreaName;
+            }
+            else if (matched?.AreaID != null && matched.AreaID.Value > 0)
             {
                 preview.ResolvedAreaId = matched.AreaID;
                 preview.ResolvedAreaName = _areasRepo.GetAreaName(matched.AreaID.Value);
             }
-            else
+            else if (areaResult != null && areaResult.AreaID.HasValue)
             {
-                areaResult = _areaManager.ResolveArea(ship.Postcode, ship.Suburb, ship.State);
-                if (areaResult != null && areaResult.AreaID.HasValue)
-                {
-                    preview.ResolvedAreaId = areaResult.AreaID;
-                    preview.ResolvedAreaName = areaResult.AreaName;
-                }
+                preview.ResolvedAreaId = areaResult.AreaID;
+                preview.ResolvedAreaName = areaResult.AreaName;
             }
 
             int? mappedShipPerson = _areaManager.ResolveDeliveryPersonForShippingMethod(preview.ShippingMethod);
@@ -2185,7 +2348,7 @@ namespace TrackerSQL.Managers
                 return;
             }
 
-            // Delivery order: area default / SQ — not the contact’s Collect (Cllct) default.
+            // Delivery order: area default / SQ — never the contact’s Collect (Cllct) default.
             preview.DeliveryPersonId = ResolveNonCollectDeliveryPersonId(preview.ResolvedAreaId, areaResult);
         }
 
@@ -2295,9 +2458,9 @@ namespace TrackerSQL.Managers
                     && preview.MatchedContactId.Value > 0)
                 {
                     DateTime orderDate = TimeZoneUtils.Now().Date;
-                    DateTime prepDate;
-                    DateTime deliveryDate;
-                    ResolveImportScheduleDates(preview.MatchedContactId.Value, orderDate, out prepDate, out deliveryDate);
+                    ImportScheduleDecision schedule = ResolveImportScheduleDates(
+                        preview.MatchedContactId.Value, orderDate, preview);
+                    DateTime deliveryDate = schedule.DeliveryDate;
                     var probe = new OrderHeaderData
                     {
                         CustomerID = preview.MatchedContactId.Value,
@@ -2405,6 +2568,7 @@ namespace TrackerSQL.Managers
             DateTime orderDate;
             DateTime prepDate;
             DateTime deliveryDate;
+            ImportScheduleDecision schedule;
             if (existingOrderId.HasValue && existingOrderId.Value > 0)
             {
                 // Refreshing: keep existing schedule dates; only replace lines/notes.
@@ -2414,18 +2578,24 @@ namespace TrackerSQL.Managers
                     orderDate = existingHeader.OrderDate.Date;
                     prepDate = existingHeader.PrepDate.Date;
                     deliveryDate = existingHeader.RequiredByDate.Date;
+                    schedule = ImportScheduleDecision.KeptExisting(prepDate, deliveryDate);
                 }
                 else
                 {
                     orderDate = TimeZoneUtils.Now().Date;
-                    ResolveImportScheduleDates(contactId, orderDate, out prepDate, out deliveryDate);
+                    schedule = ResolveImportScheduleDates(contactId, orderDate, preview);
+                    prepDate = schedule.PrepDate;
+                    deliveryDate = schedule.DeliveryDate;
                 }
             }
             else
             {
-                // New import: OrderDate = today; Prep/Delivery from contact's area.
+                // New import: OrderDate = today; prep from area prep days; delivery/dispatch
+                // from the area's website promise when one matches (e.g. Cape Town Friday).
                 orderDate = TimeZoneUtils.Now().Date;
-                ResolveImportScheduleDates(contactId, orderDate, out prepDate, out deliveryDate);
+                schedule = ResolveImportScheduleDates(contactId, orderDate, preview);
+                prepDate = schedule.PrepDate;
+                deliveryDate = schedule.DeliveryDate;
             }
 
             var header = new OrderHeaderData
@@ -2602,7 +2772,8 @@ namespace TrackerSQL.Managers
                 updatedBy);
 
             bool isUpdate = existingOrderId.HasValue && existingOrderId.Value > 0;
-            LogWooImportToOrdersLog(orderId, contactId, order, preview, isUpdate, prepDate, deliveryDate, updatedBy);
+            LogWooImportToOrdersLog(orderId, contactId, order, preview, isUpdate, prepDate, deliveryDate, schedule, updatedBy);
+            WriteImportDateLogicLog(preview, contactId, schedule, updatedBy);
 
             if (!isUpdate && contactId > 0 && contactId != SystemConstants.CustomerConstants.SundryCustomerID)
             {
@@ -2635,6 +2806,7 @@ namespace TrackerSQL.Managers
             bool isUpdate,
             DateTime prepDate,
             DateTime deliveryDate,
+            ImportScheduleDecision schedule,
             string updatedBy)
         {
             try
@@ -2671,6 +2843,8 @@ namespace TrackerSQL.Managers
                     details[0] += " (Woo id " + wooId.ToString(CultureInfo.InvariantCulture) + ")";
                 details.Add("Prep " + prepDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                 details.Add("Delivery " + deliveryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                if (schedule != null && !string.IsNullOrWhiteSpace(schedule.Summary))
+                    details.Add(schedule.Summary);
                 string lines = SummarizeImportedLinesForLog(preview);
                 if (!string.IsNullOrWhiteSpace(lines))
                     details.Add("Lines " + lines);
@@ -2821,53 +2995,259 @@ namespace TrackerSQL.Managers
         }
 
         /// <summary>
-        /// OrderDate = today. Prep/Delivery from the contact's area schedule (same as Order Detail),
-        /// not from the WooCommerce created date (which looked random vs area prep days).
+        /// OrderDate = today. Delivery/dispatch from the area's website promise when a window matches
+        /// (Cape Town Friday, courier next-workday, etc.). Prep from AreaPrepDays for that delivery.
+        /// Walk-in / ZZName uses the Woo-resolved area, not the sundry contact.
         /// </summary>
-        private void ResolveImportScheduleDates(long contactId, DateTime orderDate, out DateTime prepDate, out DateTime deliveryDate)
+        private ImportScheduleDecision ResolveImportScheduleDates(
+            long contactId,
+            DateTime orderDate,
+            WooOrderImportPreviewRow preview)
         {
-            prepDate = orderDate;
-            deliveryDate = orderDate;
+            var decision = new ImportScheduleDecision();
+            DateTime today = orderDate.Date;
+            decision.PrepDate = today;
+            decision.DeliveryDate = today;
 
-            if (contactId > 0)
+            try
             {
-                try
+                Contact contact = contactId > 0 ? _contactsRepo.GetById((int)contactId) : null;
+                int? areaId = null;
+                string areaSource = null;
+
+                if (preview?.ResolvedAreaId != null && preview.ResolvedAreaId.Value > 0)
                 {
-                    Contact contact = _contactsRepo.GetById((int)contactId);
-                    string areaName = contact?.AreaID is int aid && aid > 0
-                        ? _areasRepo.GetAreaName(aid)
-                        : null;
-                    if (WooCommerceAreaMappingManager.IsCourierDispatchArea(areaName))
+                    areaId = preview.ResolvedAreaId.Value;
+                    int contactAreaId = contact?.AreaID.GetValueOrDefault() ?? 0;
+                    if (preview.UseZzName)
+                        areaSource = "Woo shipping (walk-in)";
+                    else if (contactAreaId > 0 && contactAreaId != areaId.Value)
+                        areaSource = "Woo shipping (address moved)";
+                    else if (contactAreaId > 0)
+                        areaSource = "contact";
+                    else
+                        areaSource = "Woo shipping";
+                }
+                else if (contact?.AreaID != null && contact.AreaID.Value > 0)
+                {
+                    areaId = contact.AreaID.Value;
+                    areaSource = "contact";
+                }
+
+                string areaName = areaId.HasValue
+                    ? (FirstNonEmpty(preview?.ResolvedAreaName, _areasRepo.GetAreaName(areaId.Value)) ?? string.Empty)
+                    : (preview?.ResolvedAreaName ?? string.Empty);
+
+                if (areaId.HasValue && areaId.Value > 0)
+                {
+                    decision.Steps.Add(MessageProvider.Format(
+                        MessageKeys.WooCommerce.ImportDatesArea,
+                        string.IsNullOrWhiteSpace(areaName) ? "(unnamed)" : areaName.Trim(),
+                        areaId.Value,
+                        areaSource ?? "resolved area"));
+                    int previousAreaId = contact?.AreaID.GetValueOrDefault() ?? 0;
+                    if (previousAreaId > 0 && previousAreaId != areaId.Value)
                     {
-                        var promise = new DeliveryPromiseManager().GetPromisedDate(
-                            contact?.AreaID,
-                            TimeZoneUtils.Now());
-                        if (promise.FoundRule && promise.PromisedDate.HasValue)
-                        {
-                            deliveryDate = promise.PromisedDate.Value.Date;
-                            prepDate = orderDate.Date;
-                            return;
-                        }
+                        decision.Steps.Add(MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesAreaMoved,
+                            GetContactAreaName(contact) ?? ("#" + previousAreaId),
+                            previousAreaId,
+                            string.IsNullOrWhiteSpace(areaName) ? ("#" + areaId.Value) : areaName.Trim(),
+                            areaId.Value));
                     }
 
-                    DateTime delivery = orderDate;
+                    var tools = new TrackerTools();
+                    tools.RefreshNextPreparationDateForArea(areaId.Value);
+
+                    List<AreaPrepDays> prepRules = new AreaPrepDaysRepository()
+                        .GetAll("AreaID, PrepDayOfWeekID")
+                        .Where(r => r != null && r.AreaID == areaId.Value)
+                        .ToList();
+                    if (prepRules.Count > 0)
+                    {
+                        decision.Steps.Add(MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesPrepRules,
+                            string.Join("; ", prepRules.Select(DescribePrepRule))));
+                    }
+                    else
+                    {
+                        decision.Steps.Add(MessageProvider.Get(MessageKeys.WooCommerce.ImportDatesNoPrepRules));
+                    }
+
+                    DateTime calendarDelivery = today;
+                    DateTime calendarPrep = tools.GetNextPreparationDateByAreaID(areaId.Value, ref calendarDelivery);
+                    bool calendarOk = calendarPrep > DateTime.MinValue && calendarDelivery > DateTime.MinValue;
+                    if (calendarOk)
+                    {
+                        decision.Steps.Add(MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesAreaCalendar,
+                            calendarPrep, FormatWeekday(calendarPrep),
+                            calendarDelivery, FormatWeekday(calendarDelivery)));
+                    }
+                    else
+                    {
+                        decision.Steps.Add(MessageProvider.Get(MessageKeys.WooCommerce.ImportDatesNoAreaCalendar));
+                    }
+
+                    DateTime orderedAt = TimeZoneUtils.Now();
+                    DeliveryPromiseResult promise = new DeliveryPromiseManager().GetPromisedDate(
+                        areaId, orderedAt, areaName);
+                    if (promise.FoundRule && promise.PromisedDate.HasValue)
+                    {
+                        string notes = string.IsNullOrWhiteSpace(promise.Notes)
+                            ? string.Empty
+                            : " — " + promise.Notes.Trim();
+                        string kind = string.IsNullOrWhiteSpace(promise.PromiseKind)
+                            ? "delivery"
+                            : promise.PromiseKind.Trim().ToLowerInvariant();
+                        decision.Steps.Add(MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesPromise,
+                            kind,
+                            promise.PromisedDate.Value,
+                            FormatWeekday(promise.PromisedDate.Value),
+                            notes));
+
+                        decision.DeliveryDate = promise.PromisedDate.Value.Date;
+                        decision.PrepDate = tools.CalculatePrepDateForAreaDelivery(areaId.Value, decision.DeliveryDate);
+                        if (decision.PrepDate > decision.DeliveryDate)
+                            decision.PrepDate = decision.DeliveryDate;
+                        if (decision.PrepDate < today)
+                            decision.PrepDate = today <= decision.DeliveryDate ? today : decision.DeliveryDate;
+
+                        decision.Summary = MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesChosenPromise,
+                            decision.DeliveryDate, FormatWeekday(decision.DeliveryDate),
+                            decision.PrepDate, FormatWeekday(decision.PrepDate));
+                        decision.Steps.Add(decision.Summary);
+                        return decision;
+                    }
+
+                    decision.Steps.Add(MessageProvider.Format(
+                        MessageKeys.WooCommerce.ImportDatesNoPromise, orderedAt));
+
+                    if (calendarOk)
+                    {
+                        decision.PrepDate = calendarPrep.Date;
+                        decision.DeliveryDate = calendarDelivery.Date;
+                        decision.Summary = MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesChosenCalendar,
+                            decision.PrepDate, FormatWeekday(decision.PrepDate),
+                            decision.DeliveryDate, FormatWeekday(decision.DeliveryDate));
+                        decision.Steps.Add(decision.Summary);
+                        return decision;
+                    }
+                }
+                else
+                {
+                    decision.Steps.Add(MessageProvider.Get(MessageKeys.WooCommerce.ImportDatesNoArea));
+                }
+
+                if (contactId > 0)
+                {
+                    DateTime delivery = today;
                     DateTime prep = new TrackerTools().GetNextPreparationDateByCustomerID(contactId, ref delivery);
                     if (prep > DateTime.MinValue && delivery > DateTime.MinValue)
                     {
-                        prepDate = prep.Date;
-                        deliveryDate = delivery.Date;
-                        return;
+                        decision.PrepDate = prep.Date;
+                        decision.DeliveryDate = delivery.Date;
+                        decision.Summary = MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesContactFallback,
+                            decision.PrepDate, FormatWeekday(decision.PrepDate),
+                            decision.DeliveryDate, FormatWeekday(decision.DeliveryDate));
+                        decision.Steps.Add(decision.Summary);
+                        return decision;
                     }
                 }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine("ResolveImportScheduleDates: " + ex.Message);
-                }
+            }
+            catch (Exception ex)
+            {
+                decision.Steps.Add(MessageProvider.Format(
+                    MessageKeys.WooCommerce.ImportDatesException, ex.Message));
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                    "ResolveImportScheduleDates: " + ex.Message);
             }
 
-            var fallback = _orderManager.CalculateOrderDates(orderDate);
-            prepDate = fallback.PrepDate.Date;
-            deliveryDate = fallback.deliveryDate.Date;
+            var fallback = _orderManager.CalculateOrderDates(today);
+            decision.PrepDate = fallback.PrepDate.Date;
+            decision.DeliveryDate = fallback.deliveryDate.Date;
+            decision.Summary = MessageProvider.Format(
+                MessageKeys.WooCommerce.ImportDatesFallback,
+                decision.PrepDate, FormatWeekday(decision.PrepDate),
+                decision.DeliveryDate, FormatWeekday(decision.DeliveryDate));
+            decision.Steps.Add(decision.Summary);
+            return decision;
+        }
+
+        private static void WriteImportDateLogicLog(
+            WooOrderImportPreviewRow preview,
+            long contactId,
+            ImportScheduleDecision schedule,
+            string updatedBy)
+        {
+            if (schedule == null)
+                return;
+            try
+            {
+                string wooNumber = preview != null ? preview.WooOrderNumber : null;
+                if (string.IsNullOrWhiteSpace(wooNumber))
+                    wooNumber = "(unknown)";
+                string contactLabel = contactId > 0
+                    ? contactId.ToString(CultureInfo.InvariantCulture)
+                    : "none";
+                var lines = new List<string>
+                {
+                    MessageProvider.Format(MessageKeys.WooCommerce.ImportDatesHeader, wooNumber, contactLabel)
+                };
+                if (schedule.Steps != null && schedule.Steps.Count > 0)
+                    lines.AddRange(schedule.Steps);
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo, string.Join(" | ", lines), updatedBy);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo, "Date logic log failed: " + ex.Message, updatedBy);
+            }
+        }
+
+        private static string DescribePrepRule(AreaPrepDays row)
+        {
+            if (row == null)
+                return string.Empty;
+            string[] names = SystemConstants.DeliveryConstants.PrepDayNamesSundayFirst;
+            int prepId = row.PrepDayOfWeekID ?? 0;
+            string prepName = prepId >= 1 && prepId < names.Length ? names[prepId] : "?";
+            int delay = row.DeliveryDelayDays ?? 0;
+            int prepNet = prepId <= 0 ? 0 : prepId - 1;
+            int delNet = ((prepNet + delay) % 7 + 7) % 7;
+            string delName = names[delNet + 1];
+            return string.Format(CultureInfo.InvariantCulture,
+                "{0} prep, {1} day delay → {2} delivery",
+                prepName, delay, delName);
+        }
+
+        private static string FormatWeekday(DateTime date)
+        {
+            return date.ToString("dddd", CultureInfo.GetCultureInfo("en-GB"));
+        }
+
+        private sealed class ImportScheduleDecision
+        {
+            public DateTime PrepDate { get; set; }
+            public DateTime DeliveryDate { get; set; }
+            public string Summary { get; set; }
+            public List<string> Steps { get; } = new List<string>();
+
+            public static ImportScheduleDecision KeptExisting(DateTime prepDate, DateTime deliveryDate)
+            {
+                var d = new ImportScheduleDecision
+                {
+                    PrepDate = prepDate.Date,
+                    DeliveryDate = deliveryDate.Date
+                };
+                d.Summary = MessageProvider.Format(
+                    MessageKeys.WooCommerce.ImportDatesKeptExisting, d.PrepDate, d.DeliveryDate);
+                d.Steps.Add(d.Summary);
+                return d;
+            }
         }
 
         private string GetPackagingLabel(int packagingId)
@@ -2914,7 +3294,8 @@ namespace TrackerSQL.Managers
             ApplyWooShippingToContact(contact, order, ship, null);
             ApplyWooPersonNames(contact, ship, null);
             _contactsRepo.Update(contact);
-            if (changeParts.Count > 0)
+            bool fieldsChanged = ContactChangeLogManager.Diff(before, contact).Count > 0;
+            if (changeParts.Count > 0 || fieldsChanged)
             {
                 string noteMsg = string.Format(CultureInfo.InvariantCulture,
                     "Updated from Woo #{0}.",

@@ -14,6 +14,8 @@ namespace TrackerSQL.Managers
         public string Message { get; set; }
         public CustomerUsageDisplay OriginalUsage { get; set; }
         public CustomerUsageDisplay UpdatedUsage { get; set; }
+        public bool OfferQuaffeeLoversInvite { get; set; }
+        public string QuaffeeLoversPrompt { get; set; }
     }
 
     public class OrderDoneManager
@@ -203,6 +205,19 @@ namespace TrackerSQL.Managers
                 return result;
             }
 
+            if (!_tempOrdersHeaderRepository.HeaderBelongsToUser(
+                    tempHeader, ContactChangeLogManager.CurrentUserName()))
+            {
+                result.Success = false;
+                result.Message = MessageProvider.Get(MessageKeys.Order.TempOrderWrongUser);
+                AppLogger.WriteLog(
+                    SystemConstants.LogTypes.Orders,
+                    "Order Done blocked: temp header " + tempHeaderId
+                    + " belongs to '" + (tempHeader.CreatedBy ?? string.Empty)
+                    + "', not the current user.");
+                return result;
+            }
+
             var trackerTools = new TrackerTools();
             trackerTools.SetTrackerSessionErrorString(string.Empty);
 
@@ -331,6 +346,20 @@ namespace TrackerSQL.Managers
 
             result.OriginalUsage = CustomerUsageDisplay.FromContactsUsage(originalUsage);
             result.UpdatedUsage = CustomerUsageDisplay.FromContactsUsage(_contactsUsageRepository.GetByContactId(customerId));
+
+            try
+            {
+                var lovers = new QuaffeeLoversMembershipManager().TryAfterOrderDone(
+                    customerId, ContactChangeLogManager.CurrentUserName());
+                result.OfferQuaffeeLoversInvite = lovers.OfferInvite;
+                result.QuaffeeLoversPrompt = lovers.Message;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.WriteLog(
+                    SystemConstants.LogTypes.Woo,
+                    "Quaffee Lovers after Order Done failed for contact " + customerId + ": " + ex.Message);
+            }
 
             return result;
         }

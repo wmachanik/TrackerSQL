@@ -16,8 +16,8 @@
             <div>
                 <h1 class="page-tone-title">Quaffee Lovers invites</h1>
                 <p class="page-tone-subtitle">
-                    Find contacts with enough Woo-imported orders. Verify on the shop, then invite when you choose —
-                    welcome email and member role are not sent automatically on Woo import.
+                    Find contacts with enough completed shop orders (Woo-linked, marked Done). Verify on the shop, then invite when you choose.
+                    You are also prompted on Order Done when they reach the threshold — the member discount applies to their next shop order.
                     Configure threshold in WooCommerce Mapping (General tab).
                 </p>
             </div>

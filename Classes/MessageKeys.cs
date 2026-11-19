@@ -158,6 +158,7 @@ namespace TrackerSQL.Classes
             public const string CompletedSuccess = "Order.CompletedSuccess";
             public const string CompletedFailed = "Order.CompletedFailed";
             public const string NoTempOrder = "Order.NoTempOrderFound";
+            public const string TempOrderWrongUser = "Order.TempOrderWrongUser";
             public const string FutureMessage = "Order.FutureMessage";
             public const string EmailFooter = "Order.EmailFooter";
 
@@ -607,6 +608,40 @@ namespace TrackerSQL.Classes
             public const string MapTestResolveResult = "WooCommerce.MapTestResolveResult";
             public const string MapTestResolveAmbiguous = "WooCommerce.MapTestResolveAmbiguous";
             public const string MapTestResolveFailed = "WooCommerce.MapTestResolveFailed";
+            public const string ImportDatesHeader = "WooCommerce.ImportDatesHeader";
+            public const string ImportDatesArea = "WooCommerce.ImportDatesArea";
+            public const string ImportDatesNoArea = "WooCommerce.ImportDatesNoArea";
+            public const string ImportDatesPrepRules = "WooCommerce.ImportDatesPrepRules";
+            public const string ImportDatesNoPrepRules = "WooCommerce.ImportDatesNoPrepRules";
+            public const string ImportDatesAreaCalendar = "WooCommerce.ImportDatesAreaCalendar";
+            public const string ImportDatesNoAreaCalendar = "WooCommerce.ImportDatesNoAreaCalendar";
+            public const string ImportDatesPromise = "WooCommerce.ImportDatesPromise";
+            public const string ImportDatesNoPromise = "WooCommerce.ImportDatesNoPromise";
+            public const string ImportDatesChosenPromise = "WooCommerce.ImportDatesChosenPromise";
+            public const string ImportDatesChosenCalendar = "WooCommerce.ImportDatesChosenCalendar";
+            public const string ImportDatesFallback = "WooCommerce.ImportDatesFallback";
+            public const string ImportDatesException = "WooCommerce.ImportDatesException";
+            public const string ImportDatesKeptExisting = "WooCommerce.ImportDatesKeptExisting";
+            public const string ImportDatesContactFallback = "WooCommerce.ImportDatesContactFallback";
+            public const string ImportDatesAreaMoved = "WooCommerce.ImportDatesAreaMoved";
+            public const string ImportDatesKeptContactArea = "WooCommerce.ImportDatesKeptContactArea";
+            public const string ImportAgentCollectToDelivery = "WooCommerce.ImportAgentCollectToDelivery";
+        }
+
+        public static class QuaffeeLovers
+        {
+            public const string InvitePrompt = "QuaffeeLovers.InvitePrompt";
+            public const string InviteAfterDoneConfirm = "QuaffeeLovers.InviteAfterDoneConfirm";
+            public const string InviteConfirm = "QuaffeeLovers.InviteConfirm";
+            public const string InviteButton = "QuaffeeLovers.InviteButton";
+            public const string LaterButton = "QuaffeeLovers.LaterButton";
+            public const string InviteSent = "QuaffeeLovers.InviteSent";
+            public const string InviteFailed = "QuaffeeLovers.InviteFailed";
+            public const string InviteDeferred = "QuaffeeLovers.InviteDeferred";
+            public const string InviteTitle = "QuaffeeLovers.InviteTitle";
+            public const string InviteTestMode = "QuaffeeLovers.InviteTestMode";
+            public const string InviteWelcomeFailed = "QuaffeeLovers.InviteWelcomeFailed";
+            public const string InviteRoleFailedAfterWelcome = "QuaffeeLovers.InviteRoleFailedAfterWelcome";
         }
     }
 }

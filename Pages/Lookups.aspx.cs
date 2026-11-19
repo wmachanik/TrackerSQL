@@ -3245,6 +3245,7 @@ namespace TrackerSQL.Pages
                 };
                 ExecNonQuery(sql, p);
 
+                RefreshAreaPrepCalendar(areaId);
                 BindAreaDaysGrid();
                 this.upnlAreas.Update();
             }
@@ -3333,6 +3334,7 @@ namespace TrackerSQL.Pages
                     }
 
                     this.gvAreaDays.EditIndex = -1;
+                    RefreshAreaPrepCalendar(areaId);
                     BindAreaDaysGrid();
                     this.upnlAreas.Update();
                 }
@@ -3340,12 +3342,14 @@ namespace TrackerSQL.Pages
                 {
                     var controlId = (HiddenField)((Control)e.CommandSource).NamingContainer.FindControl("AreaPrepDaysIDHidden");
                     int id = controlId != null ? Convert.ToInt32(controlId.Value) : 0;
+                    int areaId = CurrentSelectedAreaId();
                     var sql = "DELETE FROM AreaPrepDaysTbl WHERE AreaPrepDaysID=@id";
                     var p = new List<TrackerSQL.Classes.DBParameter>
                     {
                         new TrackerSQL.Classes.DBParameter { ParamName = "@id", DataDbType = System.Data.DbType.Int32, DataValue = id }
                     };
                     ExecNonQuery(sql, p);
+                    RefreshAreaPrepCalendar(areaId);
                     BindAreaDaysGrid();
                     this.upnlAreas.Update();
                 }
@@ -3353,6 +3357,21 @@ namespace TrackerSQL.Pages
             catch (Exception ex)
             {
                 this.lblStatus.Text = "Error updating area prep days: " + ex.Message;
+            }
+        }
+
+        private static void RefreshAreaPrepCalendar(int areaId)
+        {
+            if (areaId <= 0)
+                return;
+            try
+            {
+                new TrackerTools().RefreshNextPreparationDateForArea(areaId);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.WriteLog(SystemConstants.LogTypes.Orders,
+                    "Lookups: refresh area prep dates failed for AreaID " + areaId + ": " + ex.Message);
             }
         }
 

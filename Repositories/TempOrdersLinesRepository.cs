@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using TrackerSQL.Classes;
+using TrackerSQL.Managers;
 using TrackerSQL.Models;
 
 namespace TrackerSQL.Repositories
@@ -71,20 +72,40 @@ namespace TrackerSQL.Repositories
 
         public int? GetHeaderIdByOriginalOrderId(int orderId)
         {
+            return GetHeaderIdByOriginalOrderIdForUser(orderId, ContactChangeLogManager.CurrentUserName());
+        }
+
+        public int? GetHeaderIdByOriginalOrderIdForUser(int orderId, string userName)
+        {
             if (orderId <= 0) return null;
 
-            const string sql = @"
+            if (!TempOrdersHeaderRepository.HasCreatedByColumn() || string.IsNullOrWhiteSpace(userName))
+            {
+                const string sqlLegacy = @"
                 SELECT TOP 1 TOHeaderID
                 FROM TempOrdersLinesTbl
                 WHERE OriginalOrderID = @OriginalOrderID
                 ORDER BY TOHeaderID DESC";
+                int legacyId = ExecuteScalar<int>(sqlLegacy, new List<DBParameter>
+                {
+                    new DBParameter { ParamName = "@OriginalOrderID", DataValue = orderId, DataDbType = DbType.Int32 }
+                });
+                return legacyId > 0 ? legacyId : (int?)null;
+            }
 
-            var parameters = new List<DBParameter>
+            const string sql = @"
+                SELECT TOP 1 l.TOHeaderID
+                FROM TempOrdersLinesTbl l
+                INNER JOIN TempOrdersHeaderTbl h ON h.TOHeaderID = l.TOHeaderID
+                WHERE l.OriginalOrderID = @OriginalOrderID
+                  AND (h.CreatedBy = @CreatedBy OR h.CreatedBy IS NULL)
+                ORDER BY CASE WHEN h.CreatedBy = @CreatedBy THEN 0 ELSE 1 END, l.TOHeaderID DESC";
+
+            int headerId = ExecuteScalar<int>(sql, new List<DBParameter>
             {
-                new DBParameter { ParamName = "@OriginalOrderID", DataValue = orderId, DataDbType = DbType.Int32 }
-            };
-
-            int headerId = ExecuteScalar<int>(sql, parameters);
+                new DBParameter { ParamName = "@OriginalOrderID", DataValue = orderId, DataDbType = DbType.Int32 },
+                new DBParameter { ParamName = "@CreatedBy", DataValue = userName.Trim(), DataDbType = DbType.String }
+            });
             return headerId > 0 ? headerId : (int?)null;
         }
 

@@ -2,6 +2,47 @@
 
 Release notes for shipped TrackerSQL versions. Newest first.
 
+## 3.0.4.7 — 2026-11-19
+
+**Quaffee Driver:** 0.5.9 (unchanged).
+
+### Bug fixes
+
+- **Quaffee Lovers membership** — Tracker marks someone as a member only after the welcome email is sent **and** the shop member role is in place. Order Done no longer records eligibility as membership. The shop role is granted only after a real welcome send. While **Email test mode** is on, Tracker never changes the live shop role and never marks them as a member (the welcome copy goes to the test mailbox only). **Disable member** always asks Woo to remove the member role (Woo often only reports `customer`, so Tracker used to skip the shop update). Disable also clears the welcome flag so they can be invited again. The welcome email CCs **SysCCEmailAddress** (orders@).
+
+### Go-live notes
+
+- Publish `bin/` and `Managers/QuaffeeLoversMembershipManager.cs`. Live `Web.config` **`Version` → 3.0.4.7**. Recycle. On Contact Details, **Disable member** for anyone who was marked a member without a real welcome, then invite again.
+
+## 3.0.4.6 — 2026-11-19
+
+**Quaffee Driver:** 0.5.9 (unchanged).
+
+### Features and fixes
+
+- **Quaffee Lovers at Order Done** — Membership is counted from Woo-linked Tracker orders marked **Done**, not from import. Woo import no longer records an invite. After Done, a **blocking Yes/No popup** asks whether to send the welcome (OK invites, Cancel is Not Now); a full-screen modal covers the page until they choose. Eligibility is not stored as the shop member role. Contact Details shows imported vs completed Woo order counts and **Invite Member** until the welcome is sent. Driver complete still records eligibility for the invite list without sending email.
+- **Order Done per user** — Temp Order Done rows store **CreatedBy**. Two staff can close different orders at the same time; Tracker only loads and deletes the temp header that user was working on.
+- **Order flag schema (DriverGps-15)** — Adding `AltAddressKindsTbl.IsSundryDefault` is a separate SQL batch from the UPDATE that uses it, so SQL Server no longer fails with “Invalid column name IsSundryDefault” when the column is first created.
+
+### Go-live notes
+
+- Publish `bin/`, `Pages/OrderDone.aspx` (+ code-behind), `Managers/QuaffeeLoversMembershipManager.cs`, `Managers/OrderDoneManager.cs`, `Managers/TempOrderSession.cs`, `App_Data/SQLCommands-OrderDone-02.xml`, `Resources/Messages.resx`. Live `Web.config` **`Version` → 3.0.4.6**. Recycle (schema adds `TempOrdersHeaderTbl.CreatedBy`). Complete a second Woo-linked order at threshold 2 and confirm the Yes/No member invite. Two staff can Order Done at once.
+
+## 3.0.4.5 — 2026-11-19
+
+**Quaffee Driver:** 0.5.9 (unchanged).
+
+### Features and fixes
+
+- **Woo import dates** — New imports take **delivery/dispatch** from the area's website promise (e.g. Cape Town Friday) when a window matches, and **prep** from that area's prep days. Walk-in / ZZName uses the Woo shipping area, not the sundry contact. The area prep cache is refreshed so a newly added Friday slot is used immediately. Decision steps are written to `woo.log` (and a one-line summary on `orders.log`).
+- **Woo import area move** — If the Woo shipping address has changed and now maps to a different area, the order (and the contact) use that new area’s dates. A staff-set area is kept when the address has not moved.
+- **Woo import delivery vs Collection** — A Woo **delivery** order is never left on the contact’s Collection default; Delivered By becomes the area’s delivery person (and the contact default is updated).
+- **Woo import change log** — Contact field diffs (including area and Delivered By) are always written to the contact Change Log after import, not only when the preview change list was non-empty.
+
+### Go-live notes
+
+- Publish `bin/`, `Managers/WooCommerceOrderImportManager.cs` (+ related managers/repos), `Classes/TrackerTools.cs`, `Resources/Messages.resx`. Live `Web.config` **`Version` → 3.0.4.5**. Recycle; import a Cape Town Woo order and check prep/delivery plus `App_Data/woo.log`.
+
 ## 3.0.4.4 — 2026-11-18
 
 **Quaffee Driver:** 0.5.9 (unchanged).

@@ -46,7 +46,7 @@ namespace TrackerSQL.Managers
             {
                 var settings = new EmailSettings();
                 settings.SetRecipient(to);
-                var email = new EmailMailKitCls(settings) { IncludeConfiguredCc = false };
+                var email = new EmailMailKitCls(settings);
                 email.SetEmailSubject(subject);
                 email.AddToBody(body);
                 if (!email.SendEmail())
@@ -78,4 +78,4 @@ namespace TrackerSQL.Managers
         }
     }
 }
-
+

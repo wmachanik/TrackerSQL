@@ -99,19 +99,28 @@ namespace TrackerSQL.Managers
             int? sessionHeaderId = GetHeaderId();
             int? sessionOrderId = GetOrderId();
 
+            string userName = ContactChangeLogManager.CurrentUserName();
+            var headerRepository = new TempOrdersHeaderRepository();
+
             if (sessionHeaderId.HasValue && sessionHeaderId.Value > 0)
             {
-                headerId = sessionHeaderId.Value;
-                if (sessionOrderId.HasValue && sessionOrderId.Value > 0)
-                    orderId = sessionOrderId.Value;
-                else
+                var sessionHeader = headerRepository.GetById(sessionHeaderId.Value);
+                if (sessionHeader != null && headerRepository.HeaderBelongsToUser(sessionHeader, userName))
                 {
-                    var linkedOrderIds = new TempOrdersLinesRepository().GetOriginalOrderIdsForHeader(headerId);
-                    if (linkedOrderIds.Count > 0)
-                        orderId = linkedOrderIds[0];
+                    headerId = sessionHeaderId.Value;
+                    if (sessionOrderId.HasValue && sessionOrderId.Value > 0)
+                        orderId = sessionOrderId.Value;
+                    else
+                    {
+                        var linkedOrderIds = new TempOrdersLinesRepository().GetOriginalOrderIdsForHeader(headerId);
+                        if (linkedOrderIds.Count > 0)
+                            orderId = linkedOrderIds[0];
+                    }
+
+                    return headerId > 0;
                 }
 
-                return headerId > 0;
+                Clear();
             }
 
             int? queryOrderId = GetOrderIdFromQueryString();
@@ -119,8 +128,12 @@ namespace TrackerSQL.Managers
                 return false;
 
             var linesRepository = new TempOrdersLinesRepository();
-            int? queryHeaderId = linesRepository.GetHeaderIdByOriginalOrderId(queryOrderId.Value);
+            int? queryHeaderId = linesRepository.GetHeaderIdByOriginalOrderIdForUser(queryOrderId.Value, userName);
             if (!queryHeaderId.HasValue || queryHeaderId.Value <= 0)
+                return false;
+
+            var queryHeader = headerRepository.GetById(queryHeaderId.Value);
+            if (queryHeader == null || !headerRepository.HeaderBelongsToUser(queryHeader, userName))
                 return false;
 
             headerId = queryHeaderId.Value;
@@ -161,22 +174,29 @@ namespace TrackerSQL.Managers
             var linesRepository = new TempOrdersLinesRepository();
             var headerRepository = new TempOrdersHeaderRepository();
 
-            if (orderId > 0)
-            {
-                linesRepository.DeleteByOriginalOrderId(orderId);
-            }
-            else if (headerId.HasValue && headerId.Value > 0)
-            {
-                foreach (int linkedOrderId in linesRepository.GetOriginalOrderIdsForHeader(headerId.Value))
-                {
-                    linesRepository.DeleteByOriginalOrderId(linkedOrderId);
-                }
-            }
-
             int? resolvedHeaderId = headerId ?? GetHeaderId();
             if (resolvedHeaderId.HasValue && resolvedHeaderId.Value > 0)
             {
+                var header = headerRepository.GetById(resolvedHeaderId.Value);
+                if (header != null
+                    && !headerRepository.HeaderBelongsToUser(header, ContactChangeLogManager.CurrentUserName()))
+                {
+                    Clear();
+                    return;
+                }
+
+                linesRepository.DeleteByHeaderId(resolvedHeaderId.Value);
                 headerRepository.DeleteByHeaderId(resolvedHeaderId.Value);
+            }
+            else if (orderId > 0)
+            {
+                int? userHeaderId = linesRepository.GetHeaderIdByOriginalOrderIdForUser(
+                    orderId, ContactChangeLogManager.CurrentUserName());
+                if (userHeaderId.HasValue && userHeaderId.Value > 0)
+                {
+                    linesRepository.DeleteByHeaderId(userHeaderId.Value);
+                    headerRepository.DeleteByHeaderId(userHeaderId.Value);
+                }
             }
 
             Clear();

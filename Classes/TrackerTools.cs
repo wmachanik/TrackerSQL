@@ -161,7 +161,7 @@ namespace TrackerSQL.Classes
             }
 
             DateTime dateTime = TimeZoneUtils.Now().Date;
-            if (dateTime.Hour >= 14)
+            if (dateTime.Hour >= SystemConstants.DeliveryConstants.PrepDateRolloverHour)
             {
                 dateTime = dateTime.AddDays(1.0);
             }
@@ -258,30 +258,92 @@ namespace TrackerSQL.Classes
           DateTime pForThisDate)
         {
             TrackerTools.PrepAndDeliveryData preAndDeliveryDate = new TrackerTools.PrepAndDeliveryData();
-            byte _ThisDatesDOW = (byte)pForThisDate.DayOfWeek;
+            byte thisDatesDow = (byte)pForThisDate.DayOfWeek;
             int index1 = pAreaPrepDays.FindIndex(pIdx, x => x.AreaID == pAreaID);
             if (index1 > -1)
             {
                 byte correctedDow = this.GetCorrectedDOW((byte)(pAreaPrepDays[index1].PrepDayOfWeekID ?? 0));
                 int deliveryDelayDays = pAreaPrepDays[index1].DeliveryDelayDays ?? 0;
                 int deliveryOrder = pAreaPrepDays[index1].DeliveryOrder ?? 0;
-                int index2 = pAreaPrepDays.FindIndex(index1, x => x.AreaID != pAreaID);
-                if (index2 > -1)
+                int indexEnd = pAreaPrepDays.FindIndex(index1, x => x.AreaID != pAreaID);
+                int count = indexEnd > -1 ? indexEnd - index1 : pAreaPrepDays.Count - index1;
+                if (count > 0)
                 {
-                    int index3 = pAreaPrepDays.FindIndex(index1, index2 - index1, x => (int)this.GetCorrectedDOW((byte)(x.PrepDayOfWeekID ?? 0)) >= (int)_ThisDatesDOW);
-                    if (index3 > -1)
+                    int indexMatch = pAreaPrepDays.FindIndex(index1, count,
+                        x => (int)this.GetCorrectedDOW((byte)(x.PrepDayOfWeekID ?? 0)) >= (int)thisDatesDow);
+                    if (indexMatch > -1)
                     {
-                        correctedDow = this.GetCorrectedDOW((byte)(pAreaPrepDays[index3].PrepDayOfWeekID ?? 0));
-                        deliveryDelayDays = pAreaPrepDays[index3].DeliveryDelayDays ?? 0;
-                        deliveryOrder = pAreaPrepDays[index3].DeliveryOrder ?? 0;
+                        correctedDow = this.GetCorrectedDOW((byte)(pAreaPrepDays[indexMatch].PrepDayOfWeekID ?? 0));
+                        deliveryDelayDays = pAreaPrepDays[indexMatch].DeliveryDelayDays ?? 0;
+                        deliveryOrder = pAreaPrepDays[indexMatch].DeliveryOrder ?? 0;
                     }
                 }
-                preAndDeliveryDate.PrepDate = (int)correctedDow < (int)_ThisDatesDOW ? pForThisDate.AddDays((double)(7 - (int)_ThisDatesDOW + (int)correctedDow)) : pForThisDate.AddDays((double)((int)correctedDow - (int)_ThisDatesDOW));
+                preAndDeliveryDate.PrepDate = (int)correctedDow < (int)thisDatesDow
+                    ? pForThisDate.AddDays((double)(7 - (int)thisDatesDow + (int)correctedDow))
+                    : pForThisDate.AddDays((double)((int)correctedDow - (int)thisDatesDow));
                 preAndDeliveryDate.DeliveryDate = preAndDeliveryDate.PrepDate.AddDays((double)deliveryDelayDays);
                 preAndDeliveryDate.SortOrder = deliveryOrder;
             }
             return preAndDeliveryDate;
         }
+
+        /// <summary>
+        /// Recalculate next prep/delivery for one area from AreaPrepDaysTbl
+        /// (so a newly added Friday slot is used immediately, not only after tomorrow's daily cache).
+        /// </summary>
+        public int RefreshNextPreparationDateForArea(int areaId)
+        {
+            if (areaId <= 0)
+                return 0;
+
+            List<AreaPrepDays> all = new AreaPrepDaysRepository().GetAll("AreaID, PrepDayOfWeekID");
+            if (all.Count == 0)
+                return 0;
+
+            return WriteNextPreparationDatesForAreas(all, areaId);
+        }
+
+        /// <summary>
+        /// Prep date on or before <paramref name="deliveryDate"/> that matches this area's prep-day rules.
+        /// </summary>
+        public DateTime CalculatePrepDateForAreaDelivery(int areaId, DateTime deliveryDate)
+        {
+            DateTime today = TimeZoneUtils.Now().Date;
+            deliveryDate = deliveryDate.Date;
+            DateTime best = DateTime.MinValue;
+
+            if (areaId > 0)
+            {
+                List<AreaPrepDays> rows = new AreaPrepDaysRepository().GetAll("AreaID, PrepDayOfWeekID");
+                foreach (AreaPrepDays row in rows)
+                {
+                    if (row == null || row.AreaID != areaId)
+                        continue;
+                    int delay = row.DeliveryDelayDays ?? 0;
+                    DateTime prep = deliveryDate.AddDays(-delay).Date;
+                    byte netDow = this.GetCorrectedDOW((byte)(row.PrepDayOfWeekID ?? 0));
+                    if ((int)prep.DayOfWeek != netDow)
+                        continue;
+                    if (prep < today)
+                        prep = today;
+                    if (prep > deliveryDate)
+                        continue;
+                    if (best == DateTime.MinValue || prep > best)
+                        best = prep;
+                }
+            }
+
+            if (best > DateTime.MinValue)
+                return best;
+
+            DateTime fallback = deliveryDate.AddDays(-1).Date;
+            if (fallback < today)
+                fallback = today;
+            if (fallback > deliveryDate)
+                fallback = deliveryDate;
+            return fallback;
+        }
+
         public int SetNextPreparationDateByArea()
         {
             List<AreaPrepDays> all = new AreaPrepDaysRepository().GetAll("AreaID, PrepDayOfWeekID");
@@ -292,15 +354,42 @@ namespace TrackerSQL.Classes
                 return 0;
             }
 
-            var now = TimeZoneUtils.Now();
-            DateTime anchorDate = now.Hour >= 14 ? now.Date.AddDays(1) : now.Date;
+            int areasUpdated = WriteNextPreparationDatesForAreas(all, 0);
 
-            var AreaStartIndex = new Dictionary<int, int>();
+            using (var trackerSQLDb = new TrackerSQLDb())
+            {
+                trackerSQLDb.ExecuteNonQuery(
+                    "UPDATE SysDataTbl SET DateLastPrepDateCalcd = @DateLastPrepDateCalcd WHERE ID = 1",
+                    new List<DBParameter>
+                    {
+                        new DBParameter
+                        {
+                            ParamName = "@DateLastPrepDateCalcd",
+                            DataValue = TimeZoneUtils.Now().Date,
+                            DataDbType = DbType.Date
+                        }
+                    });
+            }
+
+            AppLogger.WriteLog(SystemConstants.LogTypes.Orders,
+                $"SetNextPreparationDateByArea: updated {areasUpdated} areas from {all.Count} prep-day rows.");
+
+            return areasUpdated;
+        }
+
+        private int WriteNextPreparationDatesForAreas(List<AreaPrepDays> all, int onlyAreaId)
+        {
+            var now = TimeZoneUtils.Now();
+            DateTime anchorDate = now.Hour >= SystemConstants.DeliveryConstants.PrepDateRolloverHour
+                ? now.Date.AddDays(1)
+                : now.Date;
+
+            var areaStartIndex = new Dictionary<int, int>();
             for (int i = 0; i < all.Count; i++)
             {
-                int AreaId = all[i].AreaID;
-                if (!AreaStartIndex.ContainsKey(AreaId))
-                    AreaStartIndex[AreaId] = i;
+                int areaId = all[i].AreaID;
+                if (!areaStartIndex.ContainsKey(areaId))
+                    areaStartIndex[areaId] = i;
             }
 
             int windowDays = ConfigHelper.GetInt("CoffeeCheckupReminderWindowDays", 9);
@@ -319,18 +408,20 @@ namespace TrackerSQL.Classes
             }
 
             int areasUpdated = 0;
-            foreach (var kvp in AreaStartIndex.OrderBy(k => k.Key))
+            foreach (var kvp in areaStartIndex.OrderBy(k => k.Key))
             {
-                int AreaId = kvp.Key;
-                if (AreaId <= 0)
+                int areaId = kvp.Key;
+                if (areaId <= 0)
+                    continue;
+                if (onlyAreaId > 0 && areaId != onlyAreaId)
                     continue;
 
                 int startIdx = kvp.Value;
-                var thisPair = this.GetPreAndDeliveryDate(startIdx, AreaId, all, anchorDate);
+                var thisPair = this.GetPreAndDeliveryDate(startIdx, areaId, all, anchorDate);
                 DateTime nextAnchor = (thisPair.PrepDate == thisPair.DeliveryDate)
                     ? thisPair.PrepDate.AddDays(1).Date
                     : thisPair.DeliveryDate.Date;
-                var nextPair = this.GetPreAndDeliveryDate(startIdx, AreaId, all, nextAnchor);
+                var nextPair = this.GetPreAndDeliveryDate(startIdx, areaId, all, nextAnchor);
 
                 if (holidayInWindow)
                     closureProvider = HandleHolidayClosures(closureProvider, thisPair, nextPair);
@@ -338,38 +429,20 @@ namespace TrackerSQL.Classes
                 if (!HasValidPrepDates(thisPair) || !HasValidPrepDates(nextPair))
                 {
                     AppLogger.WriteLog(SystemConstants.LogTypes.Orders,
-                        $"SetNextPreparationDateByArea: skipping AreaID {AreaId} — could not calculate prep/delivery dates.");
+                        $"SetNextPreparationDateByArea: skipping AreaID {areaId} — could not calculate prep/delivery dates.");
                     continue;
                 }
 
-                string updateResult = this.UpdateOrInsertAreaNextPreparationDate(AreaId, thisPair, nextPair);
+                string updateResult = this.UpdateOrInsertAreaNextPreparationDate(areaId, thisPair, nextPair);
                 if (!string.IsNullOrEmpty(updateResult))
                 {
                     AppLogger.WriteLog(SystemConstants.LogTypes.Orders,
-                        $"SetNextPreparationDateByArea: AreaID {AreaId} update failed: {updateResult}");
+                        $"SetNextPreparationDateByArea: AreaID {areaId} update failed: {updateResult}");
                     continue;
                 }
 
                 areasUpdated++;
             }
-
-            using (var trackerSQLDb = new TrackerSQLDb())
-            {
-                trackerSQLDb.ExecuteNonQuery(
-                    "UPDATE SysDataTbl SET DateLastPrepDateCalcd = @DateLastPrepDateCalcd WHERE ID = 1",
-                    new List<DBParameter>
-                    {
-                        new DBParameter
-                        {
-                            ParamName = "@DateLastPrepDateCalcd",
-                            DataValue = TimeZoneUtils.Now().Date,
-                            DataDbType = DbType.Date
-                        }
-                    });
-            }
-
-            AppLogger.WriteLog(SystemConstants.LogTypes.Orders,
-                $"SetNextPreparationDateByArea: updated {areasUpdated} of {AreaStartIndex.Count} areas from {all.Count} prep-day rows.");
 
             return areasUpdated;
         }

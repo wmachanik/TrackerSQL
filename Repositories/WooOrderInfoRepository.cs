@@ -364,18 +364,34 @@ IF OBJECT_ID(N'dbo.WooOrderInfoTbl', N'U') IS NOT NULL
             return info;
         }
 
-        /// <summary>Distinct Woo-linked Tracker orders for a contact (excludes ZZName contact 9).</summary>
-        public int CountImportedOrdersForContact(int contactId)
+        /// <summary>
+        /// Distinct Woo-linked Tracker orders for a contact (excludes ZZName contact 9).
+        /// Includes orders not yet marked Done — use CountCompletedImportedOrdersForContact for membership.
+        /// </summary>
+        public int CountImportedOrdersForContact(int contactId) =>
+            CountImportedOrdersForContact(contactId, completedOnly: false);
+
+        /// <summary>
+        /// Distinct Woo-linked Tracker orders marked Done (excludes ZZName contact 9).
+        /// Membership threshold is counted at Order Done, not import.
+        /// </summary>
+        public int CountCompletedImportedOrdersForContact(int contactId) =>
+            CountImportedOrdersForContact(contactId, completedOnly: true);
+
+        private int CountImportedOrdersForContact(int contactId, bool completedOnly)
         {
             if (!TableExists() || contactId <= 0
                 || contactId == (int)SystemConstants.CustomerConstants.SundryCustomerID)
                 return 0;
 
-            const string sql = @"
+            string sql = @"
 SELECT COUNT(DISTINCT w.OrderID)
 FROM dbo.WooOrderInfoTbl w
 INNER JOIN dbo.OrdersTbl o ON o.OrderID = w.OrderID
 WHERE o.ContactID = @ContactID";
+            if (completedOnly)
+                sql += @"
+  AND ISNULL(o.Done, 0) = 1";
 
             try
             {

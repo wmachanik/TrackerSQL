@@ -32,9 +32,16 @@ namespace TrackerSQL.Pages
         protected global::System.Web.UI.WebControls.CheckBox cbxWaybillFormatOk;
         protected global::System.Web.UI.WebControls.Button btnDone;
         protected global::System.Web.UI.WebControls.ImageButton btnCancel;
+        protected global::System.Web.UI.WebControls.HiddenField hdnQuaffeeLoversAsk;
+        protected global::System.Web.UI.WebControls.HiddenField hdnQuaffeeLoversAskText;
+        protected global::System.Web.UI.WebControls.HiddenField hdnQuaffeeLoversContactId;
         protected global::System.Web.UI.WebControls.Panel pnlCustomerDetailsUpdated;
         protected global::System.Web.UI.WebControls.Label tbxCustomerName;
         protected global::System.Web.UI.WebControls.DataGrid dgCustomerUsage;
+        protected global::System.Web.UI.WebControls.Panel pnlQuaffeeLoversInvite;
+        protected global::System.Web.UI.WebControls.Literal litQuaffeeLoversInvite;
+        protected global::System.Web.UI.WebControls.Button btnQuaffeeLoversInvite;
+        protected global::System.Web.UI.WebControls.Button btnQuaffeeLoversLater;
         protected global::System.Web.UI.WebControls.Button btnReturnToDeliveres;
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl pnlStatus;
         protected global::System.Web.UI.WebControls.Literal ltrlStatus;

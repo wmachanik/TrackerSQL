@@ -1673,7 +1673,7 @@
                             <tr>
                                 <td class="sys-prefs-label">
                                     <asp:Label ID="lblQuaffeeLoversEnabled" runat="server" AssociatedControlID="chkQuaffeeLoversEnabled"
-                                        Text="Quaffee Lovers (auto member after N Woo orders)" />
+                                        Text="Quaffee Lovers (invite after N completed shop orders)" />
                                 </td>
                                 <td class="sys-prefs-field">
                                     <asp:CheckBox ID="chkQuaffeeLoversEnabled" runat="server" />
@@ -1686,7 +1686,7 @@
                                 </td>
                                 <td class="sys-prefs-field">
                                     <asp:TextBox ID="txtQuaffeeLoversThreshold" runat="server" CssClass="sys-prefs-input" Width="4em" MaxLength="3" />
-                                    <span class="field-hint">Default 3 — counted as Woo-imported orders linked in Tracker.</span>
+                                    <span class="field-hint">Default 3 — Woo-linked Tracker orders marked Done. Prompt on Order Done; the member discount applies to the next shop order.</span>
                                 </td>
                             </tr>
                             <tr>

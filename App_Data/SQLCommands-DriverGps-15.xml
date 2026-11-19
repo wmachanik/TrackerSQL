@@ -2,6 +2,8 @@
 <!--
   Ad hoc / Sundry alternative address type (was Casual).
   IsSundryDefault marks the type used for ZZName guest sites.
+  Add the column in its own batch: SQL Server compiles a whole command, so UPDATE
+  IsSundryDefault cannot sit in the same command as ALTER TABLE ADD.
 -->
 <root>
   <command type="alter">
@@ -9,7 +11,10 @@
       IF OBJECT_ID(N'dbo.AltAddressKindsTbl', N'U') IS NOT NULL
          AND COL_LENGTH(N'dbo.AltAddressKindsTbl', N'IsSundryDefault') IS NULL
           ALTER TABLE dbo.AltAddressKindsTbl ADD IsSundryDefault BIT NOT NULL CONSTRAINT DF_AltAddressKinds_Sundry DEFAULT (0);
-
+    ]]>
+  </command>
+  <command type="alter">
+    <![CDATA[
       IF OBJECT_ID(N'dbo.AltAddressKindsTbl', N'U') IS NOT NULL
       BEGIN
           IF EXISTS (SELECT 1 FROM dbo.AltAddressKindsTbl WHERE KindCode = N'Casual')
@@ -22,18 +27,22 @@
               UPDATE dbo.AltAddressKindsTbl
               SET KindName = N'Ad hoc'
               WHERE KindCode = N'Sundry';
+      END
 
-          IF COL_LENGTH(N'dbo.AltAddressKindsTbl', N'IsSundryDefault') IS NOT NULL
-          BEGIN
-              UPDATE dbo.AltAddressKindsTbl SET IsSundryDefault = 0 WHERE IsSundryDefault = 1 AND KindCode <> N'Sundry';
-              UPDATE dbo.AltAddressKindsTbl SET IsSundryDefault = 1 WHERE KindCode = N'Sundry';
-          END
-
-          IF OBJECT_ID(N'dbo.ContactDeliverToAddressTbl', N'U') IS NOT NULL
-             AND COL_LENGTH(N'dbo.ContactDeliverToAddressTbl', N'AddressKind') IS NOT NULL
-              UPDATE dbo.ContactDeliverToAddressTbl
-              SET AddressKind = N'Sundry'
-              WHERE AddressKind = N'Casual';
+      IF OBJECT_ID(N'dbo.ContactDeliverToAddressTbl', N'U') IS NOT NULL
+         AND COL_LENGTH(N'dbo.ContactDeliverToAddressTbl', N'AddressKind') IS NOT NULL
+          UPDATE dbo.ContactDeliverToAddressTbl
+          SET AddressKind = N'Sundry'
+          WHERE AddressKind = N'Casual';
+    ]]>
+  </command>
+  <command type="alter">
+    <![CDATA[
+      IF OBJECT_ID(N'dbo.AltAddressKindsTbl', N'U') IS NOT NULL
+         AND COL_LENGTH(N'dbo.AltAddressKindsTbl', N'IsSundryDefault') IS NOT NULL
+      BEGIN
+          UPDATE dbo.AltAddressKindsTbl SET IsSundryDefault = 0 WHERE IsSundryDefault = 1 AND KindCode <> N'Sundry';
+          UPDATE dbo.AltAddressKindsTbl SET IsSundryDefault = 1 WHERE KindCode = N'Sundry';
       END
     ]]>
   </command>

@@ -121,6 +121,20 @@ namespace TrackerSQL.Classes
             public const string CollectionIDStr = "Cllct";
             public const int ParcelDispatchID = 5;
             public const string ParcelDispatchIDStr = "Prgo";
+
+            /// <summary>
+            /// After this hour, next-prep calculation anchors on tomorrow
+            /// (same rule as TrackerTools.SetNextPreparationDateByArea).
+            /// </summary>
+            public const int PrepDateRolloverHour = 14;
+
+            /// <summary>
+            /// AreaPrepDaysTbl.PrepDayOfWeekID is 1=Sunday … 7=Saturday (index 0 unused).
+            /// </summary>
+            public static readonly string[] PrepDayNamesSundayFirst =
+            {
+                "", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+            };
         }
 
         /// <summary>Sales / agent defaults for new contacts (PeopleTbl abbreviation).</summary>
@@ -272,7 +286,7 @@ namespace TrackerSQL.Classes
             public const string Login = "login";
             public const string System = "system";
             public const string Database = "database";
-            // Add more as needed for your application
+            public const string Woo = "woo";
         }
 
         public static class RepairConstants

@@ -715,7 +715,11 @@ namespace TrackerSQL.Managers
 
         public bool CompleteOrderDelivery(OrderHeaderData headerData, List<TempOrderLineData> orderLines)
         {
+            XmlSchemaCommandRunner.RunFiles(new[] { OrderFlagsSchemaInstaller.OrderDone2XmlFileName }, out _);
+            TempOrdersHeaderRepository.ResetCreatedByColumnCache();
             TempOrderSession.CleanupCurrentTempOrder();
+            string userName = ContactChangeLogManager.CurrentUserName();
+            _tempOrdersHeaderRepository.DeleteWorkflowForUser(userName);
 
             var header = new TempOrdersHeader
             {
@@ -726,7 +730,8 @@ namespace TrackerSQL.Managers
                 ToBeDeliveredByID = headerData.ToBeDeliveredBy,
                 Confirmed = headerData.Confirmed,
                 Done = headerData.Done,
-                Notes = headerData.Notes
+                Notes = headerData.Notes,
+                CreatedBy = userName
             };
 
             int headerId = _tempOrdersHeaderRepository.InsertHeader(header);

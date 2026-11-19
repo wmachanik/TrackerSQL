@@ -22,6 +22,8 @@
         <Triggers>
             <asp:AsyncPostBackTrigger ControlID="btnDone" EventName="Click" />
             <asp:AsyncPostBackTrigger ControlID="rbtnSendConfirm" EventName="SelectedIndexChanged" />
+            <asp:AsyncPostBackTrigger ControlID="btnQuaffeeLoversInvite" EventName="Click" />
+            <asp:AsyncPostBackTrigger ControlID="btnQuaffeeLoversLater" EventName="Click" />
             <asp:PostBackTrigger ControlID="btnCancel" />
             <asp:PostBackTrigger ControlID="btnReturnToDeliveres" />
         </Triggers>
@@ -177,9 +179,28 @@
                     </div>
                 </asp:Panel>
 
+                <asp:HiddenField ID="hdnQuaffeeLoversAsk" runat="server" Value="0" />
+                <asp:HiddenField ID="hdnQuaffeeLoversAskText" runat="server" />
+                <asp:HiddenField ID="hdnQuaffeeLoversContactId" runat="server" />
+
                 <asp:Panel ID="pnlCustomerDetailsUpdated" runat="server" Visible="false">
                     <h2 class="page-tone-subtitle section-heading-sm">Contact updated</h2>
                     <asp:Label ID="tbxCustomerName" Text="" runat="server" CssClass="small font-semibold" />
+                    <asp:Panel ID="pnlQuaffeeLoversInvite" runat="server" Visible="false"
+                        CssClass="confirm-modal-overlay" data-tracker-unsaved-ignore="1">
+                        <div class="confirm-modal">
+                            <h2>Quaffee Lovers</h2>
+                            <p><asp:Literal ID="litQuaffeeLoversInvite" runat="server" /></p>
+                            <div class="button-row confirm-modal-buttons">
+                                <asp:Button ID="btnQuaffeeLoversInvite" runat="server" CssClass="filter-panel-btn"
+                                    Text="Invite Member" OnClick="btnQuaffeeLoversInvite_Click"
+                                    CausesValidation="false" />
+                                <asp:Button ID="btnQuaffeeLoversLater" runat="server" CssClass="filter-panel-btn"
+                                    Text="Not Now" OnClick="btnQuaffeeLoversLater_Click"
+                                    CausesValidation="false" />
+                            </div>
+                        </div>
+                    </asp:Panel>
                     <div class="results-container mt-12 scroll-x">
                         <asp:DataGrid ID="dgCustomerUsage" runat="server" CssClass="results-table small" Width="100%">
                             <Columns>
@@ -267,6 +288,25 @@
                 btn.setAttribute('aria-busy', 'true');
             }
 
+            function askQuaffeeLoversInvite() {
+                var flag = document.getElementById('<%= hdnQuaffeeLoversAsk.ClientID %>');
+                var textEl = document.getElementById('<%= hdnQuaffeeLoversAskText.ClientID %>');
+                var invite = document.getElementById('<%= btnQuaffeeLoversInvite.ClientID %>');
+                var later = document.getElementById('<%= btnQuaffeeLoversLater.ClientID %>');
+                if (!flag || flag.value !== '1') {
+                    return;
+                }
+                flag.value = '0';
+                var text = textEl ? textEl.value : '';
+                if (window.confirm(text)) {
+                    if (invite) {
+                        invite.click();
+                    }
+                } else if (later) {
+                    later.click();
+                }
+            }
+
             function orderDoneResetButton() {
                 var btn = document.getElementById(btnDoneId);
                 if (!btn) {
@@ -308,6 +348,7 @@
                 });
                 prm.add_endRequest(function () {
                     orderDoneResetButton();
+                    askQuaffeeLoversInvite();
                 });
                 return true;
             }

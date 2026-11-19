@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
@@ -53,6 +54,8 @@ namespace TrackerSQL.Pages
 
             scriptManager.RegisterAsyncPostBackControl(btnDone);
             scriptManager.RegisterAsyncPostBackControl(rbtnSendConfirm);
+            scriptManager.RegisterAsyncPostBackControl(btnQuaffeeLoversInvite);
+            scriptManager.RegisterAsyncPostBackControl(btnQuaffeeLoversLater);
             scriptManager.RegisterPostBackControl(btnCancel);
             scriptManager.RegisterPostBackControl(btnReturnToDeliveres);
         }
@@ -200,7 +203,8 @@ namespace TrackerSQL.Pages
                 pnlStatus.Attributes["class"] = "status-message status-info";
         }
 
-        protected void ShowResults(string customerName, long customerId, CustomerUsageDisplay originalUsage)
+        protected void ShowResults(string customerName, long customerId, CustomerUsageDisplay originalUsage,
+            bool offerInvite = false, string invitePrompt = null)
         {
             pnlOrderDetails.Visible = false;
             tbxCustomerName.Text = customerName ?? string.Empty;
@@ -216,6 +220,21 @@ namespace TrackerSQL.Pages
             dgCustomerUsage.DataSource = clientUsageList;
             dgCustomerUsage.DataBind();
             pnlCustomerDetailsUpdated.Visible = true;
+
+            pnlQuaffeeLoversInvite.Visible = offerInvite;
+            hdnQuaffeeLoversAsk.Value = offerInvite ? "1" : "0";
+            hdnQuaffeeLoversAskText.Value = offerInvite
+                ? MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteConfirm)
+                : string.Empty;
+            if (btnReturnToDeliveres != null)
+                btnReturnToDeliveres.Enabled = !offerInvite;
+            if (offerInvite)
+            {
+                hdnQuaffeeLoversContactId.Value = customerId.ToString(CultureInfo.InvariantCulture);
+                litQuaffeeLoversInvite.Text = HttpUtility.HtmlEncode(invitePrompt ?? string.Empty);
+                btnQuaffeeLoversInvite.Text = MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteButton);
+                btnQuaffeeLoversLater.Text = MessageProvider.Get(MessageKeys.QuaffeeLovers.LaterButton);
+            }
         }
 
         protected void btnDone_Click(object sender, EventArgs e)
@@ -322,16 +341,22 @@ namespace TrackerSQL.Pages
                 if (result.Success && !emailWarn)
                 {
                     SetStatus(result.Message, isError: false);
-                    new showMessageBox(Page,
-                        MessageProvider.Get(MessageKeys.Order.CompletedTitle),
-                        MessageProvider.Format(MessageKeys.Order.CompletedSuccess, companyName.Text));
+                    if (!result.OfferQuaffeeLoversInvite)
+                    {
+                        new showMessageBox(Page,
+                            MessageProvider.Get(MessageKeys.Order.CompletedTitle),
+                            MessageProvider.Format(MessageKeys.Order.CompletedSuccess, companyName.Text));
+                    }
                 }
                 else if (result.Success)
                 {
                     SetStatus(result.Message, isError: null);
-                    new showMessageBox(Page,
-                        MessageProvider.Get(MessageKeys.Order.CompletedTitle),
-                        result.Message);
+                    if (!result.OfferQuaffeeLoversInvite)
+                    {
+                        new showMessageBox(Page,
+                            MessageProvider.Get(MessageKeys.Order.CompletedTitle),
+                            result.Message);
+                    }
                 }
                 else
                 {
@@ -345,7 +370,8 @@ namespace TrackerSQL.Pages
                     return;
                 }
 
-                ShowResults(companyName.Text, customerId, result.OriginalUsage);
+                ShowResults(companyName.Text, customerId, result.OriginalUsage,
+                    result.OfferQuaffeeLoversInvite, result.QuaffeeLoversPrompt);
                 updtpnlOrderDone.Update();
             }
             catch (Exception ex)
@@ -357,6 +383,64 @@ namespace TrackerSQL.Pages
                 new showMessageBox(Page, MessageProvider.Get(MessageKeys.Order.CompletedFailed), ex.Message);
                 updtpnlOrderDone.Update();
             }
+        }
+
+        protected void btnQuaffeeLoversInvite_Click(object sender, EventArgs e)
+        {
+            if (!int.TryParse(hdnQuaffeeLoversContactId.Value, NumberStyles.Integer,
+                    CultureInfo.InvariantCulture, out int contactId)
+                || contactId <= 0)
+            {
+                SetStatus(MessageProvider.Format(MessageKeys.QuaffeeLovers.InviteFailed, "missing contact."),
+                    isError: true);
+                updtpnlOrderDone.Update();
+                return;
+            }
+
+            try
+            {
+                QuaffeeLoversProcessResult invite = new QuaffeeLoversMembershipManager()
+                    .TryInviteIfEligible(contactId, ContactChangeLogManager.CurrentUserName());
+                if (invite.Succeeded)
+                {
+                    CloseQuaffeeLoversAsk();
+                    SetStatus(invite.Message, isError: false);
+                    new showMessageBox(Page,
+                        MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteTitle),
+                        invite.Message);
+                }
+                else
+                {
+                    SetStatus(MessageProvider.Format(MessageKeys.QuaffeeLovers.InviteFailed, invite.Message),
+                        isError: true);
+                    new showMessageBox(Page,
+                        MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteTitle),
+                        MessageProvider.Format(MessageKeys.QuaffeeLovers.InviteFailed, invite.Message));
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                    "OrderDone: Quaffee Lovers invite failed for contact " + contactId + ": " + ex.Message);
+                SetStatus(MessageProvider.Format(MessageKeys.QuaffeeLovers.InviteFailed, ex.Message),
+                    isError: true);
+            }
+            updtpnlOrderDone.Update();
+        }
+
+        protected void btnQuaffeeLoversLater_Click(object sender, EventArgs e)
+        {
+            CloseQuaffeeLoversAsk();
+            SetStatus(MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteDeferred), isError: null);
+            updtpnlOrderDone.Update();
+        }
+
+        private void CloseQuaffeeLoversAsk()
+        {
+            pnlQuaffeeLoversInvite.Visible = false;
+            hdnQuaffeeLoversAsk.Value = "0";
+            if (btnReturnToDeliveres != null)
+                btnReturnToDeliveres.Enabled = true;
         }
 
         protected void btnReturnToDeliveres_Click(object sender, EventArgs e)

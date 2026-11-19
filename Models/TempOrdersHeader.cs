@@ -12,5 +12,6 @@ namespace TrackerSQL.Models
         public bool? Confirmed { get; set; }
         public bool? Done { get; set; }
         public string Notes { get; set; }
+        public string CreatedBy { get; set; }
     }
 }

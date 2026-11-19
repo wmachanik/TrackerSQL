@@ -87,9 +87,9 @@ namespace TrackerSQL.Models
         /// Courier / dispatch orders stay open (waybill note only).
         /// </summary>
         public bool CompleteWooOrderOnDone { get; set; } = true;
-        /// <summary>When true, qualifying contacts get the Quaffee Lovers Woo role after N Woo imports.</summary>
+        /// <summary>When true, staff are prompted to invite qualifying contacts after N completed Woo-linked orders.</summary>
         public bool QuaffeeLoversEnabled { get; set; }
-        /// <summary>Imported Woo orders (linked in WooOrderInfoTbl) before auto membership runs. Default 3.</summary>
+        /// <summary>Completed Woo-linked Tracker orders (Done) before an invite is offered. Default 3.</summary>
         public int QuaffeeLoversOrderThreshold { get; set; } = 3;
         /// <summary>WooCommerce customer role slug on the shop (default member).</summary>
         public string QuaffeeLoversWooRole { get; set; } = "member";

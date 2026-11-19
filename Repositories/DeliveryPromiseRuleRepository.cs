@@ -53,18 +53,33 @@ namespace TrackerSQL.Repositories
 
         public List<DeliveryPromiseRule> GetEnabledRulesForArea(int areaId)
         {
+            return GetEnabledRulesForArea(areaId, null);
+        }
+
+        /// <summary>
+        /// Enabled promise rules for an area id and/or exact area match name
+        /// (name covers rows added without a resolved AreaID).
+        /// </summary>
+        public List<DeliveryPromiseRule> GetEnabledRulesForArea(int areaId, string areaName)
+        {
             var list = new List<DeliveryPromiseRule>();
-            if (areaId <= 0 || !TableExists())
+            string name = (areaName ?? string.Empty).Trim();
+            if ((areaId <= 0 && string.IsNullOrEmpty(name)) || !TableExists())
                 return list;
 
             string sql = @"
 SELECT " + CoreColumns + @"
 FROM DeliveryPromiseRuleTbl
-WHERE Enabled = 1 AND AreaID = @AreaID
+WHERE Enabled = 1
+  AND (
+        (@AreaID > 0 AND AreaID = @AreaID)
+     OR (@AreaName <> N'' AND AreaMatchName = @AreaName)
+      )
 ORDER BY SortOrder, RuleID";
             var p = new List<DBParameter>
             {
-                new DBParameter { ParamName = "@AreaID", DataValue = areaId, DataDbType = DbType.Int32 }
+                new DBParameter { ParamName = "@AreaID", DataValue = areaId, DataDbType = DbType.Int32 },
+                new DBParameter { ParamName = "@AreaName", DataValue = name, DataDbType = DbType.String }
             };
 
             using (var db = new TrackerSQLDb())

@@ -670,6 +670,16 @@ namespace TrackerSQL.Managers
                 }
             }
 
+            IList<string> wpRoles = TryGetWordPressUserRoles(creds, customer.Id, email);
+            if (wpRoles != null)
+            {
+                foreach (string role in wpRoles)
+                {
+                    if (!string.IsNullOrWhiteSpace(role))
+                        merged.Add(role.Trim().ToLowerInvariant());
+                }
+            }
+
             customer.Roles = merged.ToList();
             AppLogger.WriteLog("woo",
                 "Shop roles for customer " + customer.Id + " (" + (email ?? customer.Email) + "): "

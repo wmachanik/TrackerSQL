@@ -24,6 +24,8 @@ namespace TrackerSQL.Models
         public bool WelcomeEmailSent { get; set; }
         public bool FoundOnWoo { get; set; }
         public string ShopRole { get; set; }
+        /// <summary>True when Order Done should prompt staff to invite (threshold met, not yet a member).</summary>
+        public bool OfferInvite { get; set; }
     }
 
     public class QuaffeeLoversContactStatus
@@ -32,6 +34,7 @@ namespace TrackerSQL.Models
         public string CompanyName { get; set; }
         public string Email { get; set; }
         public int WooOrderCount { get; set; }
+        public int ImportedOrderCount { get; set; }
         public int OrderThreshold { get; set; }
         public bool ThresholdMet { get; set; }
         public bool FeatureEnabled { get; set; }

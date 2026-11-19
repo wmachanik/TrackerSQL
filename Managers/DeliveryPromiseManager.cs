@@ -18,11 +18,17 @@ namespace TrackerSQL.Managers
 
         public DeliveryPromiseResult GetPromisedDate(int? areaId, DateTime orderedAt)
         {
+            return GetPromisedDate(areaId, orderedAt, null);
+        }
+
+        public DeliveryPromiseResult GetPromisedDate(int? areaId, DateTime orderedAt, string areaName)
+        {
             var result = new DeliveryPromiseResult();
-            if (!areaId.HasValue || areaId.Value <= 0)
+            int id = areaId.GetValueOrDefault();
+            if (id <= 0 && string.IsNullOrWhiteSpace(areaName))
                 return result;
 
-            List<DeliveryPromiseRule> rules = _repo.GetEnabledRulesForArea(areaId.Value);
+            List<DeliveryPromiseRule> rules = _repo.GetEnabledRulesForArea(id, areaName);
             if (rules == null || rules.Count == 0)
                 return result;
 

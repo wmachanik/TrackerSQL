@@ -32,7 +32,7 @@ Start-Process -FilePath $iis -ArgumentList @("/path:`"$projectPath`"", "/port:50
 Start-Sleep -Seconds 2
 
 if ($wasRunning) {
-    Write-Host "Build successful — refresh the browser (Ctrl+F5) to pick up changes."
+    Write-Host "Build successful - hard-refresh the browser to pick up changes."
 } else {
     Write-Host "Build successful — opening site."
     Start-Process $siteUrl

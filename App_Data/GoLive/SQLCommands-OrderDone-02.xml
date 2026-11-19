@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Order Done temp rows are per staff user (3.0.4.6).
+  Two people can close different orders at the same time without sharing TempOrdersHeaderTbl.
+  Idempotent. Run by OrderFlagsSchemaInstaller at application start, or via Tools -> XMLtoSQL.
+-->
+<root>
+  <command type="alter">
+    <![CDATA[
+      IF OBJECT_ID(N'dbo.TempOrdersHeaderTbl', N'U') IS NOT NULL
+         AND COL_LENGTH(N'dbo.TempOrdersHeaderTbl', N'CreatedBy') IS NULL
+      BEGIN
+          ALTER TABLE dbo.TempOrdersHeaderTbl ADD CreatedBy NVARCHAR(128) NULL;
+      END
+    ]]>
+  </command>
+  <command type="alter">
+    <![CDATA[
+      IF OBJECT_ID(N'dbo.TempOrdersHeaderTbl', N'U') IS NOT NULL
+         AND COL_LENGTH(N'dbo.TempOrdersHeaderTbl', N'CreatedBy') IS NOT NULL
+         AND NOT EXISTS (
+             SELECT 1 FROM sys.indexes
+             WHERE object_id = OBJECT_ID(N'dbo.TempOrdersHeaderTbl')
+               AND name = N'IX_TempOrdersHeader_CreatedBy')
+      BEGIN
+          CREATE INDEX IX_TempOrdersHeader_CreatedBy
+              ON dbo.TempOrdersHeaderTbl (CreatedBy);
+      END
+    ]]>
+  </command>
+</root>

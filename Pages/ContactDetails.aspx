@@ -343,7 +343,7 @@
                                         </td>
                                     </tr>
                                     <tr>
-                                        <td>Woo orders (imported)</td>
+                                        <td>Woo orders</td>
                                         <td><asp:Label ID="lblWooOrderCount" runat="server" Text="&mdash;" /></td>
                                     </tr>
                                     <tr>
@@ -375,7 +375,7 @@
                                             <asp:Button ID="btnQuaffeeInviteMember" Text="Invite member" runat="server" CssClass="filter-panel-btn"
                                                 OnClick="btnQuaffeeInviteMember_Click" CausesValidation="false"
                                                 OnClientClick="return confirm('Grant the shop member role and send the welcome email?');"
-                                                ToolTip="When they meet the order threshold — grant member and send welcome email" />
+                                                ToolTip="When they have enough completed shop orders — grant member and send welcome email" />
                                             <asp:Button ID="btnQuaffeeForceMember" Text="Force member" runat="server" CssClass="filter-panel-btn"
                                                 OnClick="btnQuaffeeForceMember_Click" CausesValidation="false"
                                                 OnClientClick="return confirm('Grant the shop member role and send welcome email, even if they have fewer orders than the threshold?');"

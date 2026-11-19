@@ -9,8 +9,8 @@ using TrackerSQL.Repositories;
 namespace TrackerSQL.Managers
 {
     /// <summary>
-    /// Quaffee Lovers: after N Woo-imported orders, grant the shop member role and send a welcome email.
-    /// Call from Woo import, Contact Details, and the invite system tool.
+    /// Quaffee Lovers: after N completed Woo-linked orders, staff can grant the shop member role and send a welcome email.
+    /// Prompted on Order Done; also from Contact Details and the invite system tool. Import only refreshes counts.
     /// </summary>
     public class QuaffeeLoversMembershipManager
     {
@@ -48,7 +48,9 @@ namespace TrackerSQL.Managers
             return string.IsNullOrEmpty(role) ? "member" : role;
         }
 
-        public int CountWooOrders(int contactId) => _wooOrders.CountImportedOrdersForContact(contactId);
+        public int CountWooOrders(int contactId) => _wooOrders.CountCompletedImportedOrdersForContact(contactId);
+
+        public int CountImportedWooOrders(int contactId) => _wooOrders.CountImportedOrdersForContact(contactId);
 
         public QuaffeeLoversContactStatus GetContactStatus(int contactId)
         {
@@ -69,6 +71,7 @@ namespace TrackerSQL.Managers
                 status.Email = PickEmail(c);
             }
 
+            status.ImportedOrderCount = CountImportedWooOrders(contactId);
             status.WooOrderCount = CountWooOrders(contactId);
             status.ThresholdMet = status.WooOrderCount >= status.OrderThreshold;
 
@@ -78,8 +81,6 @@ namespace TrackerSQL.Managers
             {
                 status.WelcomeEmailSentUtc = grant.WelcomeEmailSentUtc;
                 status.RoleGrantedUtc = grant.RoleGrantedUtc;
-                if (!string.IsNullOrWhiteSpace(grant.WooRoleAtGrant))
-                    status.ShopRole = grant.WooRoleAtGrant.Trim();
                 if (grant.WooCustomerId.HasValue && grant.WooCustomerId.Value > 0)
                 {
                     status.WooCustomerId = grant.WooCustomerId.Value;
@@ -87,26 +88,25 @@ namespace TrackerSQL.Managers
                 }
                 if (!string.IsNullOrWhiteSpace(grant.Notes) && grant.Notes.IndexOf("No Woo customer", StringComparison.OrdinalIgnoreCase) >= 0)
                     status.HasWooCustomer = false;
-                status.QuaffeeLoversMember = IsMemberOnShop(status.ShopRole, status.TargetRole);
-                status.AlreadyMemberOnWoo = status.QuaffeeLoversMember;
             }
-            else if (info != null)
+            if (info != null)
             {
                 if (info.WooCustomerId.HasValue && info.WooCustomerId.Value > 0)
                 {
                     status.WooCustomerId = info.WooCustomerId.Value;
                     status.HasWooCustomer = true;
                 }
-                status.QuaffeeLoversMember = info.QuaffeeLoversMember;
-                status.AlreadyMemberOnWoo = info.QuaffeeLoversMember;
             }
+            status.AlreadyMemberOnWoo = grant != null && grant.AlreadyMemberOnWoo;
+            status.QuaffeeLoversMember = IsRecordedMember(grant);
+            status.ShopRole = ShopRoleForDisplay(grant, status.QuaffeeLoversMember, status.TargetRole);
 
             status.StatusLabel = BuildStatusLabel(status);
             status.StatusTooltip = BuildStatusTooltip(status);
             return status;
         }
 
-        /// <summary>After a Woo order is imported — update counts only; welcome email and role are manual.</summary>
+        /// <summary>After a Woo order is imported — refresh completed-order counts only; invite at Order Done.</summary>
         public QuaffeeLoversProcessResult TryAfterOrderImported(int contactId, string matchEmail, long wooCustomerId,
             string updatedBy)
         {
@@ -124,28 +124,101 @@ namespace TrackerSQL.Managers
             result.ThresholdMet = count >= threshold;
 
             var existing = _grants.GetByContactId(contactId);
-            if (existing != null && existing.DismissedUtc.HasValue)
+            if (existing != null)
             {
                 existing.WooOrderCount = count;
                 if (!string.IsNullOrWhiteSpace(matchEmail))
                     existing.MatchEmail = matchEmail.Trim();
                 _grants.Save(existing);
             }
-            else if (result.ThresholdMet && IsFeatureEnabled())
-            {
-                string email = !string.IsNullOrWhiteSpace(matchEmail) ? matchEmail.Trim() : PickEmail(_contacts.GetById(contactId));
-                RecordGrant(contactId,
-                    wooCustomerId > 0 ? wooCustomerId : (long?)null,
-                    email, count, GetTargetRole(), false, null, null, updatedBy,
-                    notes: "Eligible after Woo import — invite from Quaffee Lovers or Contact Details.",
-                    existing);
-            }
 
             RefreshWooContactInfo(contactId, wooCustomerId, matchEmail, count, existing);
             result.Succeeded = true;
             result.Message = result.ThresholdMet
-                ? count + " Woo orders (at or above threshold " + threshold + ") — invite when ready."
-                : count + " Woo orders (threshold " + threshold + ").";
+                ? count + " completed shop orders (at or above threshold " + threshold + ") — invite at Order Done."
+                : count + " completed shop orders (threshold " + threshold + ").";
+            return result;
+        }
+
+        /// <summary>
+        /// After an order is marked Done. Counts completed Woo-linked orders, records eligibility,
+        /// and sets OfferInvite so Order Done can prompt staff. Does not send the welcome email.
+        /// Driver auto-complete still records eligibility for the invite list.
+        /// </summary>
+        public QuaffeeLoversProcessResult TryAfterOrderDone(int contactId, string userName)
+        {
+            var result = new QuaffeeLoversProcessResult();
+            if (contactId <= 0 || contactId == (int)SystemConstants.CustomerConstants.SundryCustomerID)
+            {
+                result.Message = "Not a regular contact.";
+                return result;
+            }
+
+            EnsureReady();
+            int count = CountWooOrders(contactId);
+            result.WooOrderCount = count;
+            int threshold = GetOrderThreshold();
+            result.ThresholdMet = count >= threshold;
+
+            Contact contact = _contacts.GetById(contactId);
+            string email = PickEmail(contact);
+            var info = _wooContacts.GetByContactId(contactId);
+            long wooCustomerId = info?.WooCustomerId ?? 0;
+            var existing = _grants.GetByContactId(contactId);
+
+            if (!IsFeatureEnabled())
+            {
+                RefreshWooContactInfo(contactId, wooCustomerId, email, count, existing);
+                result.Message = count + " completed shop order(s).";
+                return result;
+            }
+
+            if (existing != null && existing.DismissedUtc.HasValue)
+            {
+                existing.WooOrderCount = count;
+                _grants.Save(existing);
+                result.AlreadyRecorded = true;
+                result.Message = "This contact was dismissed from the invite list.";
+                return result;
+            }
+
+            if (!result.ThresholdMet)
+            {
+                result.Message = string.Format(CultureInfo.InvariantCulture,
+                    "Needs {0} completed shop orders ({1} so far).", threshold, count);
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Quaffee Lovers after Order Done contact {0}: completed={1}, threshold={2}, offerInvite=False",
+                        contactId, count, threshold),
+                    userName);
+                return result;
+            }
+
+            if (existing != null && existing.WelcomeEmailSentUtc.HasValue)
+            {
+                result.AlreadyRecorded = true;
+                result.Succeeded = true;
+                result.Message = "Welcome email already sent.";
+                return result;
+            }
+
+            string roleOnShop = StoredShopRole(existing);
+            RecordGrant(contactId,
+                wooCustomerId > 0 ? wooCustomerId : (long?)null,
+                email, count, roleOnShop, false, null, null, userName,
+                notes: "Eligible after Order Done — invite from Order Done, Quaffee Lovers, or Contact Details.",
+                existing);
+            RefreshWooContactInfo(contactId, wooCustomerId, email, count, existing);
+
+            result.OfferInvite = true;
+            result.Succeeded = true;
+            result.Message = MessageProvider.Format(
+                MessageKeys.QuaffeeLovers.InvitePrompt, count, threshold);
+            AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Quaffee Lovers after Order Done contact {0}: completed={1}, threshold={2}, offerInvite=True",
+                    contactId, count, threshold),
+                userName);
             return result;
         }
 
@@ -188,7 +261,8 @@ namespace TrackerSQL.Managers
             if (customer == null)
             {
                 result.Message = lookupDetail ?? "No Woo customer with that email.";
-                RecordGrant(contactId, null, email, count, targetRole, false, null, null, userName,
+                RecordGrant(contactId, null, email, count, existing?.WooRoleAtGrant ?? "customer", false,
+                    existing?.RoleGrantedUtc, existing?.WelcomeEmailSentUtc, userName,
                     notes: result.Message, existing);
                 RefreshWooContactInfo(contactId, 0, email, count, existing);
                 return result;
@@ -257,17 +331,12 @@ namespace TrackerSQL.Managers
 
             Contact contact = _contacts.GetById(contactId);
             var existing = _grants.GetByContactId(contactId);
-            var info = _wooContacts.GetByContactId(contactId);
             string email = existing?.MatchEmail ?? PickEmail(contact);
-            long wooCustomerId = info?.WooCustomerId ?? existing?.WooCustomerId ?? 0;
 
+            string targetRole = GetTargetRole();
             WooCommerceApiClient.WooCustomerDto customer = null;
-            if (wooCustomerId > 0)
-            {
-                customer = _api.FindCustomerByEmail(creds, email, out string _, new[] { GetTargetRole() });
-            }
-            else if (!string.IsNullOrWhiteSpace(email))
-                customer = _api.FindCustomerByEmail(creds, email, out string _, new[] { GetTargetRole() });
+            if (!string.IsNullOrWhiteSpace(email))
+                customer = _api.FindCustomerByEmail(creds, email, out string _, new[] { targetRole });
 
             if (customer == null)
             {
@@ -275,10 +344,16 @@ namespace TrackerSQL.Managers
                 return result;
             }
 
-            string targetRole = GetTargetRole();
-            bool wasMember = WooCommerceApiClient.CustomerHasRole(customer, targetRole);
+            bool lookedLikeMember = WooCommerceApiClient.CustomerHasRole(customer, targetRole)
+                || (existing != null && (existing.AlreadyMemberOnWoo || existing.RoleGrantedUtc.HasValue
+                    || IsMemberOnShop(existing.WooRoleAtGrant, targetRole)));
+
             _settings.TryGetWordPressRoleCredentials(out WooCommerceApiClient.WordPressRoleCredentials wpRoleCreds, out _);
-            if (wasMember && !_api.RemoveCustomerRole(creds, customer.Id, targetRole, email, wpRoleCreds, out string roleErr))
+            bool removed = _api.RemoveCustomerRole(creds, customer.Id, targetRole, email, wpRoleCreds, out string roleErr);
+
+            var refreshed = _api.FindCustomerByEmail(creds, email, out string _, new[] { targetRole });
+            bool stillMember = refreshed != null && WooCommerceApiClient.CustomerHasRole(refreshed, targetRole);
+            if (stillMember || (!removed && lookedLikeMember))
             {
                 result.Message = roleErr ?? "Could not remove the shop member role.";
                 return result;
@@ -292,20 +367,18 @@ namespace TrackerSQL.Managers
             grant.WooRoleAtGrant = "customer";
             grant.AlreadyMemberOnWoo = false;
             grant.RoleGrantedUtc = null;
+            grant.WelcomeEmailSentUtc = null;
+            grant.InviteSentUtc = null;
+            grant.InviteSentBy = null;
             grant.Notes = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-                + " Member disabled by " + userName + (wasMember ? " (shop role set to customer)." : " (was not member on shop).");
+                + " Member disabled by " + userName
+                + (lookedLikeMember || removed ? " (shop role set to customer)." : " (was not member on shop).");
             _grants.Save(grant);
 
-            RefreshWooContactInfo(contactId, customer.Id, email, count,
-                new QuaffeeLoversGrant
-                {
-                    WooRoleAtGrant = "customer",
-                    AlreadyMemberOnWoo = false,
-                    WelcomeEmailSentUtc = grant.WelcomeEmailSentUtc
-                });
+            RefreshWooContactInfo(contactId, customer.Id, email, count, grant);
 
             result.Succeeded = true;
-            result.Message = wasMember
+            result.Message = lookedLikeMember || removed
                 ? "Shop role set to customer; membership cleared in Tracker."
                 : "Not a member on the shop; Tracker membership flags cleared.";
             AppLogger.WriteLog("woo", "Quaffee Lovers disabled for contact " + contactId, userName);
@@ -417,14 +490,13 @@ namespace TrackerSQL.Managers
                 return result;
             }
 
-            if (existing != null && !manualInvite && IsMemberOnShop(existing.WooRoleAtGrant, role))
+            if (existing != null && !manualInvite && existing.WelcomeEmailSentUtc.HasValue
+                && (existing.RoleGrantedUtc.HasValue || existing.AlreadyMemberOnWoo))
             {
                 result.AlreadyRecorded = true;
-                result.AlreadyMemberOnWoo = true;
+                result.AlreadyMemberOnWoo = existing.AlreadyMemberOnWoo;
                 result.Succeeded = true;
-                result.Message = existing.WelcomeEmailSentUtc.HasValue
-                    ? "Already a Quaffee Lovers member on the shop."
-                    : "Already a Quaffee Lovers member on the shop (welcome email not sent yet).";
+                result.Message = "Already a Quaffee Lovers member (welcome email sent).";
                 RefreshWooContactInfo(contactId, wooCustomerId, matchEmail, count, existing);
                 return result;
             }
@@ -432,7 +504,7 @@ namespace TrackerSQL.Managers
             if (!result.ThresholdMet && !manualInvite)
             {
                 result.Message = string.Format(CultureInfo.InvariantCulture,
-                    "Needs {0} Woo orders ({1} so far).", threshold, count);
+                    "Needs {0} completed shop orders ({1} so far).", threshold, count);
                 RefreshWooContactInfo(contactId, wooCustomerId, matchEmail, count, existing);
                 return result;
             }
@@ -455,8 +527,10 @@ namespace TrackerSQL.Managers
             if (customer == null)
             {
                 result.Message = lookupDetail ?? "No Woo customer for that email.";
-                RecordGrant(contactId, wooCustomerId > 0 ? wooCustomerId : (long?)null, email, count, role,
-                    alreadyMember: false, roleGrantedUtc: null, welcomeSentUtc: null, userName,
+                RecordGrant(contactId, wooCustomerId > 0 ? wooCustomerId : (long?)null, email, count,
+                    existing?.WooRoleAtGrant ?? "customer",
+                    alreadyMember: false, roleGrantedUtc: existing?.RoleGrantedUtc,
+                    welcomeSentUtc: existing?.WelcomeEmailSentUtc, userName,
                     notes: result.Message, existing);
                 return result;
             }
@@ -466,8 +540,45 @@ namespace TrackerSQL.Managers
 
             bool alreadyMember = WooCommerceApiClient.CustomerHasRole(customer, role);
             result.AlreadyMemberOnWoo = alreadyMember;
+            string rolesOnShop = customer.RolesDisplay ?? "customer";
 
-            DateTime? grantedAt = null;
+            DateTime? welcomeUtc = existing?.WelcomeEmailSentUtc;
+
+            // Live shop must not gain the member role while local email is in test mode.
+            if (ConfigHelper.GetBool("EmailTestMode", false))
+            {
+                if (sendWelcomeIfNew && !welcomeUtc.HasValue)
+                    _email.SendWelcome(contact, count, out _);
+
+                string testTo = ConfigHelper.GetString("EmailTestRecipient", "warren@machanik.com");
+                result.Succeeded = true;
+                result.Message = MessageProvider.Format(MessageKeys.QuaffeeLovers.InviteTestMode, testTo);
+                RecordGrant(contactId, customer.Id, email, count, rolesOnShop, false, null, null, userName,
+                    notes: result.Message, existing);
+                RefreshWooContactInfo(contactId, customer.Id, email, count, existing);
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                    "Quaffee Lovers contact " + contactId + ": email test mode — shop role not changed, not marked as member.",
+                    userName);
+                return result;
+            }
+
+            if (sendWelcomeIfNew && !welcomeUtc.HasValue)
+            {
+                if (!_email.SendWelcome(contact, count, out string mailErr))
+                {
+                    result.Message = MessageProvider.Format(MessageKeys.QuaffeeLovers.InviteWelcomeFailed,
+                        mailErr ?? "email could not be sent.");
+                    RecordGrant(contactId, customer.Id, email, count, rolesOnShop, alreadyMember,
+                        existing?.RoleGrantedUtc, null, userName, notes: result.Message, existing);
+                    RefreshWooContactInfo(contactId, customer.Id, email, count, existing);
+                    return result;
+                }
+
+                result.WelcomeEmailSent = true;
+                welcomeUtc = DateTime.UtcNow;
+            }
+
+            DateTime? grantedAt = existing?.RoleGrantedUtc;
             if (!alreadyMember)
             {
                 _settings.TryGetWordPressRoleCredentials(out WooCommerceApiClient.WordPressRoleCredentials wpRoleCreds, out _);
@@ -475,49 +586,48 @@ namespace TrackerSQL.Managers
                 {
                     result.RoleGranted = true;
                     grantedAt = DateTime.UtcNow;
+                    alreadyMember = true;
+                    result.AlreadyMemberOnWoo = true;
+                    var refreshed = _api.FindCustomerByEmail(creds, email, out string _, new[] { role });
+                    if (refreshed != null && !string.IsNullOrWhiteSpace(refreshed.RolesDisplay))
+                        rolesOnShop = refreshed.RolesDisplay;
+                    else
+                        rolesOnShop = role;
                 }
                 else
                 {
-                    result.Message = grantDetail ?? "Could not set the Woo member role.";
-                    RecordGrant(contactId, customer.Id, email, count, role, false, null, null, userName,
+                    result.Message = welcomeUtc.HasValue
+                        ? MessageProvider.Format(MessageKeys.QuaffeeLovers.InviteRoleFailedAfterWelcome,
+                            grantDetail ?? "Could not set the Woo member role.")
+                        : (grantDetail ?? "Could not set the Woo member role.");
+                    RecordGrant(contactId, customer.Id, email, count, rolesOnShop, false, null, welcomeUtc, userName,
                         notes: result.Message, existing);
+                    RefreshWooContactInfo(contactId, customer.Id, email, count,
+                        new QuaffeeLoversGrant
+                        {
+                            WooRoleAtGrant = rolesOnShop,
+                            AlreadyMemberOnWoo = false,
+                            WelcomeEmailSentUtc = welcomeUtc,
+                            RoleGrantedUtc = null
+                        });
                     return result;
                 }
             }
 
-            DateTime? welcomeUtc = existing?.WelcomeEmailSentUtc;
-            if (sendWelcomeIfNew && !welcomeUtc.HasValue)
-            {
-                if (_email.SendWelcome(contact, count, out string mailErr))
-                {
-                    result.WelcomeEmailSent = true;
-                    welcomeUtc = DateTime.UtcNow;
-                }
-                else if (!alreadyMember)
-                    result.Message = (result.Message ?? string.Empty) + " Welcome email failed: " + mailErr;
-            }
-
-            string rolesOnShop = customer.RolesDisplay ?? role;
-            if (result.RoleGranted)
-            {
-                var refreshed = _api.FindCustomerByEmail(creds, email, out string _, new[] { role });
-                if (refreshed != null && !string.IsNullOrWhiteSpace(refreshed.RolesDisplay))
-                    rolesOnShop = refreshed.RolesDisplay;
-            }
-
-            bool memberOnShop = alreadyMember || result.RoleGranted;
-            RecordGrant(contactId, customer.Id, email, count, rolesOnShop, memberOnShop, grantedAt, welcomeUtc, userName,
-                manualInvite ? "Manual invite from Contact Details or system tool." : "Auto after Woo import.",
+            RecordGrant(contactId, customer.Id, email, count, rolesOnShop, alreadyMember, grantedAt, welcomeUtc, userName,
+                manualInvite ? "Manual invite from Contact Details or system tool." : "Invite after Order Done.",
                 existing);
 
-            result.Succeeded = true;
-            result.AlreadyRecorded = memberOnShop && welcomeUtc.HasValue;
+            result.Succeeded = welcomeUtc.HasValue && alreadyMember;
+            result.AlreadyRecorded = result.Succeeded;
             if (string.IsNullOrEmpty(result.Message))
             {
-                if (alreadyMember && !result.WelcomeEmailSent)
+                if (result.RoleGranted && result.WelcomeEmailSent)
+                    result.Message = "Granted Quaffee Lovers member role and sent welcome email.";
+                else if (alreadyMember && result.WelcomeEmailSent)
+                    result.Message = "Already a member on the shop; sent welcome email.";
+                else if (alreadyMember && welcomeUtc.HasValue)
                     result.Message = "Already a member on the shop; welcome email was already sent.";
-                else if (alreadyMember)
-                    result.Message = "Already a member on the shop; sent thank-you email.";
                 else
                     result.Message = "Granted Quaffee Lovers member role and sent welcome email.";
             }
@@ -526,7 +636,7 @@ namespace TrackerSQL.Managers
                 new QuaffeeLoversGrant
                 {
                     WooRoleAtGrant = rolesOnShop,
-                    AlreadyMemberOnWoo = memberOnShop,
+                    AlreadyMemberOnWoo = alreadyMember,
                     WelcomeEmailSentUtc = welcomeUtc,
                     RoleGrantedUtc = grantedAt
                 });
@@ -552,10 +662,8 @@ namespace TrackerSQL.Managers
             grant.WooOrderCount = count;
             grant.WooRoleAtGrant = role;
             grant.AlreadyMemberOnWoo = alreadyMember;
-            if (roleGrantedUtc.HasValue)
-                grant.RoleGrantedUtc = roleGrantedUtc;
-            if (welcomeSentUtc.HasValue)
-                grant.WelcomeEmailSentUtc = welcomeSentUtc;
+            grant.RoleGrantedUtc = roleGrantedUtc;
+            grant.WelcomeEmailSentUtc = welcomeSentUtc;
             if (string.IsNullOrEmpty(grant.RecordedBy))
                 grant.RecordedBy = userName;
             if (!string.IsNullOrWhiteSpace(notes))
@@ -565,17 +673,48 @@ namespace TrackerSQL.Managers
                 grant.InviteSentUtc = welcomeSentUtc;
                 grant.InviteSentBy = userName;
             }
+            else
+            {
+                grant.InviteSentUtc = null;
+                grant.InviteSentBy = null;
+            }
             _grants.Save(grant);
         }
 
         private void RefreshWooContactInfo(int contactId, long wooCustomerId, string email, int count,
             QuaffeeLoversGrant grantHint)
         {
-            bool member = grantHint != null
-                && IsMemberOnShop(grantHint.WooRoleAtGrant ?? string.Empty, GetTargetRole());
+            bool member = IsRecordedMember(grantHint);
             _wooContacts.UpsertImportStats(contactId,
                 wooCustomerId > 0 ? wooCustomerId : (long?)null,
                 email, count, member, DateTime.UtcNow);
+        }
+
+        /// <summary>
+        /// Tracker membership starts only after the welcome email is sent, and only if the shop
+        /// member role is also in place. Eligibility or a shop role without the welcome is not membership.
+        /// </summary>
+        private static bool IsRecordedMember(QuaffeeLoversGrant grant)
+        {
+            return grant != null
+                && grant.WelcomeEmailSentUtc.HasValue
+                && (grant.RoleGrantedUtc.HasValue || grant.AlreadyMemberOnWoo);
+        }
+
+        private string StoredShopRole(QuaffeeLoversGrant grant)
+        {
+            string target = GetTargetRole();
+            if (grant != null && !string.IsNullOrWhiteSpace(grant.WooRoleAtGrant)
+                && (!IsMemberOnShop(grant.WooRoleAtGrant, target) || IsRecordedMember(grant)))
+                return grant.WooRoleAtGrant.Trim();
+            return "customer";
+        }
+
+        private static string ShopRoleForDisplay(QuaffeeLoversGrant grant, bool isMember, string targetRole)
+        {
+            if (grant != null && !string.IsNullOrWhiteSpace(grant.WooRoleAtGrant))
+                return grant.WooRoleAtGrant.Trim();
+            return isMember ? targetRole : "customer";
         }
 
         /// <summary>True only when the shop role string includes the configured member role.</summary>
@@ -613,7 +752,8 @@ namespace TrackerSQL.Managers
             var lines = new List<string>();
             if (!s.FeatureEnabled)
                 return string.Empty;
-            lines.Add(s.WooOrderCount + " Woo-imported order(s); threshold " + s.OrderThreshold + ".");
+            lines.Add(s.ImportedOrderCount + " Woo-imported order(s); "
+                + s.WooOrderCount + " completed; threshold " + s.OrderThreshold + ".");
             if (!string.IsNullOrWhiteSpace(s.Email))
                 lines.Add("Match email: " + s.Email);
             if (s.HasWooCustomer == true)
@@ -635,6 +775,8 @@ namespace TrackerSQL.Managers
             }
             else
             {
+                if (s.AlreadyMemberOnWoo)
+                    lines.Add("The shop already has the member role, but the welcome email has not been sent — they are not marked as a member in Tracker yet.");
                 if (s.RoleGrantedUtc.HasValue)
                     lines.Add("Tracker recorded a grant attempt but the shop does not show the "
                         + s.TargetRole + " role — use Check Woo or Force member.");
@@ -642,7 +784,7 @@ namespace TrackerSQL.Managers
                     lines.Add("Welcome email was sent " + s.WelcomeEmailSentUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
                         + " but they are not a member on the shop yet.");
                 if (s.ThresholdMet && s.FeatureEnabled)
-                    lines.Add("Eligible — use Check Woo, Invite member, or Force member.");
+                    lines.Add("Eligible — invite after Order Done, or use Check Woo, Invite member, or Force member.");
             }
             return string.Join(Environment.NewLine, lines);
         }

@@ -191,6 +191,7 @@ namespace TrackerSQL.Managers
                 { "SQLCommands-DriverGps-17.xml", new[] { Column("MobileApiSettingsTbl", "SupplierCollectionContactTypeID") } },
                 { "SQLCommands-DriverGps-18.xml", new[] { Column("ContactTypesTbl", "DriverCollectionOnly") } },
                 { "SQLCommands-OrderDone-01.xml", new[] { Column("WooCommerceSettingsTbl", "CompleteWooOrderOnDone") } },
+                { "SQLCommands-OrderDone-02.xml", new[] { Column("TempOrdersHeaderTbl", "CreatedBy") } },
                 { "SQLCommands-WooCommerce-01.xml", new[] { Table("WooCatalogCacheTbl") } },
                 { "SQLCommands-WooCommerce-02.xml", new[] { Table("WooPaymentMethodMapTbl") } },
                 { "SQLCommands-WooCommerce-03.xml", new[] { Table("OrderWaybillTbl") } },

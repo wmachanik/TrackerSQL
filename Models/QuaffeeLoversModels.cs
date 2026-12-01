@@ -48,6 +48,8 @@ namespace TrackerSQL.Models
         public string ShopRole { get; set; }
         public long? WooCustomerId { get; set; }
         public bool? HasWooCustomer { get; set; }
+        /// <summary>Contact Details opt-out: do not invite or grant membership from Order Done.</summary>
+        public bool ExcludeFromInvite { get; set; }
     }
 
     [Serializable]

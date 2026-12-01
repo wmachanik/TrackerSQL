@@ -19,6 +19,8 @@ namespace TrackerSQL.Models
         public string InviteSentBy { get; set; }
         public DateTime? DismissedUtc { get; set; }
         public string DismissedBy { get; set; }
+        /// <summary>When true, Order Done and the invite list do not send the welcome or grant the shop role.</summary>
+        public bool ExcludeFromInvite { get; set; }
         public string Notes { get; set; }
     }
 }

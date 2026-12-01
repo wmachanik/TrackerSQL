@@ -179,6 +179,29 @@
                                     </asp:DetailsView>
 
                                     <div class="sys-prefs-checkup-block complex-form-section">
+                                        <h3>Prep day cutoff</h3>
+                                        <p class="activity-hint">
+                                            An order placed before this hour on a prep day still uses that prep day.
+                                            From this hour on, or on a day that is not a prep day, the next prep day is used.
+                                            Saved to <code>web.config</code> appSettings. Test with <code>TestNow.Value</code> (include the time, for example 2026-11-30 11:00).
+                                        </p>
+                                        <table class="detail-form-table sys-prefs-form-table">
+                                            <tr>
+                                                <td class="sys-prefs-label">Cutoff hour (0–23)</td>
+                                                <td class="sys-prefs-field">
+                                                    <asp:TextBox ID="txtPrepCutoffHour" runat="server" CssClass="sys-prefs-input" Width="80px" />
+                                                    <span class="sys-prefs-field-hint">12 = midday. Before 12:00 stays on that prep day.</span>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        <div class="button-row">
+                                            <asp:Button ID="btnSavePrepCutoff" runat="server" Text="Save prep cutoff" CssClass="filter-panel-btn"
+                                                OnClick="btnSavePrepCutoff_Click" CausesValidation="false" />
+                                        </div>
+                                        <asp:Literal ID="litPrepCutoffStatus" runat="server" />
+                                    </div>
+
+                                    <div class="sys-prefs-checkup-block complex-form-section">
                                         <h3>Coffee checkup reminders</h3>
                                         <p class="activity-hint">
                                             When a reminder is sent, Tracker increments the contact&apos;s reminder count and sets last-reminder date.

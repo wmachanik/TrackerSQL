@@ -160,13 +160,8 @@ namespace TrackerSQL.Classes
                 return false;
             }
 
-            DateTime dateTime = TimeZoneUtils.Now().Date;
-            if (dateTime.Hour >= SystemConstants.DeliveryConstants.PrepDateRolloverHour)
-            {
-                dateTime = dateTime.AddDays(1.0);
-            }
-
-            return dateTime.Date == sysData.DateLastPrepDateCalcd.Value.Date;
+            DateTime anchor = AreaPrepSlot.AnchorDate(TimeZoneUtils.Now());
+            return anchor.Date == sysData.DateLastPrepDateCalcd.Value.Date;
         }
 
         private string UpdateOrInsertAreaNextPreparationDate(
@@ -365,7 +360,7 @@ namespace TrackerSQL.Classes
                         new DBParameter
                         {
                             ParamName = "@DateLastPrepDateCalcd",
-                            DataValue = TimeZoneUtils.Now().Date,
+                            DataValue = AreaPrepSlot.AnchorDate(TimeZoneUtils.Now()),
                             DataDbType = DbType.Date
                         }
                     });
@@ -380,9 +375,7 @@ namespace TrackerSQL.Classes
         private int WriteNextPreparationDatesForAreas(List<AreaPrepDays> all, int onlyAreaId)
         {
             var now = TimeZoneUtils.Now();
-            DateTime anchorDate = now.Hour >= SystemConstants.DeliveryConstants.PrepDateRolloverHour
-                ? now.Date.AddDays(1)
-                : now.Date;
+            DateTime anchorDate = AreaPrepSlot.AnchorDate(now);
 
             var areaStartIndex = new Dictionary<int, int>();
             for (int i = 0; i < all.Count; i++)
@@ -887,7 +880,7 @@ label_6:
                     {
                         new DBParameter 
                         { 
-                            DataValue = TimeZoneUtils.Now().Date, 
+                            DataValue = AreaPrepSlot.AnchorDate(TimeZoneUtils.Now()), 
                             DataDbType = System.Data.DbType.Date, 
                             ParamName = "@Date" 
                         }

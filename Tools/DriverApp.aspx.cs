@@ -80,6 +80,7 @@ namespace TrackerSQL.Tools
             var settings = MobileApiSettingsManager.Load(out bool saved);
             chkRunDone.Checked = settings.RunDoneOnDelivery;
             chkSendConfirmation.Checked = settings.SendDeliveryConfirmation;
+            chkAutoInviteLover.Checked = settings.AutoInviteQuaffeeLover;
             chkNotesToOffice.Checked = settings.AllowNotesToOffice;
             txtOfficeEmail.Text = settings.OfficeEmail ?? string.Empty;
             txtLandlines.Text = string.Join(", ", MobileApiSettingsManager.ParsePrefixes(settings.LandlinePrefixes ?? MobileApiSettingsManager.DefaultLandlinePrefixes));
@@ -118,6 +119,7 @@ namespace TrackerSQL.Tools
             {
                 RunDoneOnDelivery = chkRunDone.Checked,
                 SendDeliveryConfirmation = chkSendConfirmation.Checked,
+                AutoInviteQuaffeeLover = chkAutoInviteLover.Checked,
                 AllowNotesToOffice = chkNotesToOffice.Checked,
                 OfficeEmail = office,
                 LandlinePrefixes = landlines,
@@ -136,6 +138,9 @@ namespace TrackerSQL.Tools
                         || MobileApiSettingsManager.TermsUrl(before) != MobileApiSettingsManager.TermsUrl(settings))
                         AppLogger.WriteLog(SystemConstants.LogTypes.System, "Driver App delivery terms changed to '" + MobileApiSettingsManager.DeliveryTerms(settings)
                             + "' (" + MobileApiSettingsManager.TermsUrl(settings) + ")", User.Identity.Name);
+                    if (before.AutoInviteQuaffeeLover != settings.AutoInviteQuaffeeLover)
+                        AppLogger.WriteLog(SystemConstants.LogTypes.System, "Driver App Quaffee Lovers auto-invite "
+                            + (settings.AutoInviteQuaffeeLover ? "on" : "off"), User.Identity.Name);
                     SetMsg("Settings saved. Drivers' apps pick them up the next time they refresh.", false);
                 }
                 else

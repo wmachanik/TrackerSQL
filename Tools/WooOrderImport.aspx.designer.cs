@@ -64,6 +64,16 @@ namespace TrackerSQL.Tools
         protected global::System.Web.UI.WebControls.RadioButtonList rblWooLinkCandidates;
         protected global::System.Web.UI.WebControls.Button btnWooLinkConfirm;
         protected global::System.Web.UI.WebControls.Button btnWooLinkCancel;
+        protected global::System.Web.UI.WebControls.Panel pnlWooDupPrompt;
+        protected global::System.Web.UI.WebControls.Literal litWooDupTitle;
+        protected global::System.Web.UI.WebControls.Literal litWooDupPrompt;
+        protected global::System.Web.UI.WebControls.Literal litWooDupYes;
+        protected global::System.Web.UI.WebControls.TextBox txtWooDupYes;
+        protected global::System.Web.UI.WebControls.HiddenField hdnWooDupOrderId;
+        protected global::System.Web.UI.WebControls.HiddenField hdnWooDupTargetId;
+        protected global::System.Web.UI.WebControls.Button btnWooDupCreate;
+        protected global::System.Web.UI.WebControls.Button btnWooDupMerge;
+        protected global::System.Web.UI.WebControls.Button btnWooDupIgnore;
         protected global::System.Web.UI.WebControls.Button btnRefreshConflicts;
         protected global::System.Web.UI.WebControls.GridView gvConflicts;
     }

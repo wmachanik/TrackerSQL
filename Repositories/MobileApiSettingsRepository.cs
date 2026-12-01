@@ -12,6 +12,7 @@ namespace TrackerSQL.Repositories
         private static bool _landlineSeen;
         private static bool _termsSeen;
         private static bool _supplierTypeSeen;
+        private static bool _autoInviteSeen;
 
         /// <summary>MobileApiSettingsTbl.LandlinePrefixes (SQLCommands-DriverGps-02.xml); only a positive answer is cached.</summary>
         private static bool LandlineColumnExists()
@@ -36,6 +37,14 @@ namespace TrackerSQL.Repositories
             return _supplierTypeSeen;
         }
 
+        /// <summary>MobileApiSettingsTbl.AutoInviteQuaffeeLover (SQLCommands-DriverGps-19.xml); only a positive answer is cached.</summary>
+        private static bool AutoInviteColumnExists()
+        {
+            if (!_autoInviteSeen)
+                _autoInviteSeen = ColumnExists("AutoInviteQuaffeeLover");
+            return _autoInviteSeen;
+        }
+
         private static bool ColumnExists(string column)
         {
             try
@@ -56,11 +65,13 @@ namespace TrackerSQL.Repositories
             bool landline = LandlineColumnExists();
             bool terms = TermsColumnsExist();
             bool supplierType = SupplierTypeColumnExists();
+            bool autoInvite = AutoInviteColumnExists();
             string sql = @"
 SELECT RunDoneOnDelivery, SendDeliveryConfirmation, AllowNotesToOffice, OfficeEmail, UpdatedAt, UpdatedBy"
                 + (landline ? ", LandlinePrefixes" : string.Empty)
                 + (terms ? ", DeliveryTerms, TermsUrl" : string.Empty)
-                + (supplierType ? ", SupplierCollectionContactTypeID" : string.Empty) + @"
+                + (supplierType ? ", SupplierCollectionContactTypeID" : string.Empty)
+                + (autoInvite ? ", AutoInviteQuaffeeLover" : string.Empty) + @"
 FROM MobileApiSettingsTbl WHERE SettingsID = 1";
 
             using (var db = new TrackerSQLDb())
@@ -80,6 +91,9 @@ FROM MobileApiSettingsTbl WHERE SettingsID = 1";
                     TermsUrl = terms && rdr["TermsUrl"] != DBNull.Value ? rdr["TermsUrl"].ToString() : null,
                     SupplierCollectionContactTypeId = supplierType && rdr["SupplierCollectionContactTypeID"] != DBNull.Value
                         ? (int?)Convert.ToInt32(rdr["SupplierCollectionContactTypeID"]) : null,
+                    AutoInviteQuaffeeLover = autoInvite && rdr["AutoInviteQuaffeeLover"] != DBNull.Value
+                        ? Convert.ToBoolean(rdr["AutoInviteQuaffeeLover"])
+                        : SystemConstants.DriverAppConstants.AutoInviteQuaffeeLoverDefault,
                     UpdatedAt = Convert.ToDateTime(rdr["UpdatedAt"]),
                     UpdatedBy = rdr["UpdatedBy"] == DBNull.Value ? null : rdr["UpdatedBy"].ToString()
                 };
@@ -91,13 +105,17 @@ FROM MobileApiSettingsTbl WHERE SettingsID = 1";
             bool landline = LandlineColumnExists();
             bool terms = TermsColumnsExist();
             bool supplierType = SupplierTypeColumnExists();
+            bool autoInvite = AutoInviteColumnExists();
             string extraSet = (landline ? ", LandlinePrefixes = @Landline" : string.Empty)
                 + (terms ? ", DeliveryTerms = @Terms, TermsUrl = @TermsUrl" : string.Empty)
-                + (supplierType ? ", SupplierCollectionContactTypeID = @SupplierType" : string.Empty);
+                + (supplierType ? ", SupplierCollectionContactTypeID = @SupplierType" : string.Empty)
+                + (autoInvite ? ", AutoInviteQuaffeeLover = @AutoInvite" : string.Empty);
             string extraCols = (landline ? ", LandlinePrefixes" : string.Empty) + (terms ? ", DeliveryTerms, TermsUrl" : string.Empty)
-                + (supplierType ? ", SupplierCollectionContactTypeID" : string.Empty);
+                + (supplierType ? ", SupplierCollectionContactTypeID" : string.Empty)
+                + (autoInvite ? ", AutoInviteQuaffeeLover" : string.Empty);
             string extraVals = (landline ? ", @Landline" : string.Empty) + (terms ? ", @Terms, @TermsUrl" : string.Empty)
-                + (supplierType ? ", @SupplierType" : string.Empty);
+                + (supplierType ? ", @SupplierType" : string.Empty)
+                + (autoInvite ? ", @AutoInvite" : string.Empty);
             string sql = @"
 IF EXISTS (SELECT 1 FROM MobileApiSettingsTbl WHERE SettingsID = 1)
     UPDATE MobileApiSettingsTbl
@@ -135,6 +153,8 @@ ELSE
                     DataDbType = DbType.Int32
                 });
             }
+            if (autoInvite)
+                ps.Add(new DBParameter { ParamName = "@AutoInvite", DataValue = settings.AutoInviteQuaffeeLover, DataDbType = DbType.Boolean });
             using (var db = new TrackerSQLDb())
                 return db.ExecuteNonQuery(sql, ps) > 0;
         }

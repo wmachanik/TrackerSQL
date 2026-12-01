@@ -2,6 +2,81 @@
 
 Release notes for shipped TrackerSQL versions. Newest first.
 
+## 3.0.4.8 — 2026-12-01
+
+**Quaffee Driver:** 0.5.14 (unchanged).
+
+### Fixed
+
+- **Areas lookup** — Searching for an area and then choosing it shows that area's delivery days.
+- **Monthly recurring day** — A monthly order stays on the delivery day closest to its day of the month. It is not pulled into the previous month when that week still has a delivery day in the target month (the 1st stays on 1, 2 or 3 December, not 30 November).
+- **Delivery day from the area prep table** — Weekly recurring orders and shop imports take the open prep day for when the order is placed. Before the cutoff on a prep day, that row is used (Constantia Monday is Monday delivery; Pinelands Monday before the cutoff is Tuesday). After the cutoff, or on a day that is not a prep day (a Friday run), the next prep day is used. The cutoff defaults to 12:00 and is set under System Preferences → Prep day cutoff (`PrepDateRolloverHour`). It was previously fixed at 14:00 and the hour was dropped before the check, so midday never moved the day.
+
+### Go-live notes
+
+- Publish `bin/`, `Classes/AreaPrepSlot.cs`, `Classes/TrackerTools.cs`, `Managers/CoffeeCheckupManager.cs`, `Managers/WooCommerceOrderImportManager.cs`, `Repositories/AreasRepository.cs`, `Tools/SystemPreferences.aspx` (+ code-behind), `Resources/Messages.resx`. Live `Web.config` **`Version` → 3.0.4.8**. Optional appSetting `PrepDateRolloverHour` (default 12). No new SQL pack. Recycle.
+
+### 3.0.4.12 notes (included in 3.0.4.8)
+
+**Quaffee Driver:** 0.5.14 (unchanged).
+
+### Features
+
+- **Duplicate contact warning** — Insert on Contact Details, Add Contact on a Woo order, and a Woo import that would create a contact now stop when the email, mobile, or company name already exists. Type YES to create it anyway, merge to fill blank fields on the existing contact, or ignore to leave it unchanged.
+
+### Go-live notes
+
+- Publish `bin/`, `Pages/ContactDetails.aspx` (+ code-behind), `Tools/WooOrderImport.aspx` (+ code-behind), `Managers/ContactDuplicateChecker.cs`, `Managers/WooCommerceOrderImportManager.cs`, `Repositories/ContactsRepository.cs`, `Resources/Messages.resx`. Live `Web.config` **`Version` → 3.0.4.8**. No new SQL pack. Recycle.
+
+### 3.0.4.11 notes (included in 3.0.4.8)
+
+**Quaffee Driver:** 0.5.14 (unchanged).
+
+### Features
+
+- **Merge Contacts choices** — After a search, the page asks which details to copy onto the contact that stays enabled: the other email as the alternative email, and the postal code, phone, mobile, and address when they differ. An email you do not copy is still remembered. A later shop order that uses that address matches the contact you kept, instead of creating a new one.
+
+### Go-live notes
+
+- Publish `bin/`, `Tools/MergeContacts.aspx` (+ code-behind), `Managers/ContactMergeManager.cs`, `Repositories/ContactMergeRepository.cs`, `Repositories/ContactsRepository.cs`, `Models/ContactMergeModels.cs`, `Managers/XmlSchemaCommandRunner.cs`, `App_Data/SQLCommands-ContactMerge-01.xml` (and the GoLive copy), `Resources/Messages.resx`. Live `Web.config` **`Version` → 3.0.4.8**. Recycle. The first merge creates `ContactMergeAliasTbl` when the XML is on the server. You can also run that pack in XML to SQL.
+
+### 3.0.4.10 notes (included in 3.0.4.8)
+
+**Quaffee Driver:** 0.5.14 (unchanged).
+
+### Features
+
+- **Merge Contacts** — System Tools (and System → System Tools) opens a page where you search for one or two contacts by name, email, phone, or ID. The contact with the latest order is selected to stay enabled; you can change that. Compare shows shared company, email, phone, person, and postal code, and calls out when the email addresses differ. Merge moves orders, item usage, cup usage, and recurring orders onto the contact that stays enabled, then disables the other and notes both records. Repairs, shop membership, and prediction dates stay where they are.
+
+### Go-live notes
+
+- Publish `bin/`, `Tools/MergeContacts.aspx` (+ code-behind), `Tools/SystemTools.aspx`, `Site.Master`, `Managers/ContactMergeManager.cs`, `Repositories/ContactMergeRepository.cs`, `Models/ContactMergeModels.cs`, `Resources/Messages.resx`. Live `Web.config` **`Version` → 3.0.4.8**. No new SQL pack. Recycle. Open System Tools → Merge Contacts, compare two IDs, and confirm the counts before merging.
+
+### 3.0.4.9 notes (included in 3.0.4.8)
+
+**Quaffee Driver:** 0.5.14 (unchanged).
+
+### Features
+
+- **Do Not Invite As Member** — Contact Details → Settings has a checkbox for one contact. When it is on, Order Done (office prompt and driver auto-invite) does not send the Quaffee Lovers welcome and does not grant the shop member role. They also drop off the invite list. **Force Member** on that page still can. Turning the checkbox off allows the next qualifying Order Done to ask again.
+
+### Go-live notes
+
+- Publish `bin/`, `Pages/ContactDetails.aspx` (+ code-behind), `Managers/QuaffeeLoversMembershipManager.cs`, `Managers/WooCommerceSchemaInstaller.cs`, `Managers/XmlSchemaCommandRunner.cs`, `Repositories/QuaffeeLoversGrantRepository.cs`, `Models/QuaffeeLoversGrant.cs`, `Models/QuaffeeLoversModels.cs`, `App_Data/SQLCommands-WooCommerce-08.xml` (and the GoLive copy), `Resources/Messages.resx`. Live `Web.config` **`Version` → 3.0.4.8**. Recycle (schema adds `QuaffeeLoversGrantTbl.ExcludeFromInvite`, default off). On a contact, tick **Do Not Invite As Member**, complete a qualifying order, and confirm there is no invite prompt and the shop role is unchanged.
+
+### Earlier 3.0.4.8 notes
+
+**Quaffee Driver:** 0.5.14 (unchanged). No new app build: the invite runs on the server when a delivery is saved.
+
+### Features
+
+- **Quaffee Lovers from a driver delivery** — When the driver’s delivery runs Order Done and the contact has just reached the shop-order count, Tracker sends the welcome and grants the member role. System → Driver App → **Quaffee Lovers** controls it. On by default. When it is off, they stay on the invite list. The office Order Done page still asks before sending. Email test mode is unchanged (welcome goes to the test mailbox; the live shop role is not changed). A later order does not send that test copy again.
+- **Driver App settings on a phone** — The settings form stacks to one column, and the install cards no longer force the page wider than the screen.
+
+### Go-live notes
+
+- Publish `bin/`, `Tools/DriverApp.aspx` (+ code-behind), `Managers/MobileDeliveryManager.cs`, `Managers/MobileApiSettingsManager.cs`, `Managers/OrderFlagsSchemaInstaller.cs`, `Managers/XmlSchemaCommandRunner.cs`, `Repositories/MobileApiSettingsRepository.cs`, `Models/MobileApiModels.cs`, `App_Data/SQLCommands-DriverGps-19.xml` (and the GoLive copy), `Resources/Messages.resx`, `Styles/Site.css`, `Site.Master`. Live `Web.config` **`Version` → 3.0.4.8**. Recycle (schema adds `MobileApiSettingsTbl.AutoInviteQuaffeeLover`, default on). Complete a qualifying delivery from the app with Order Done on and confirm the welcome. Open System → Driver App on a phone and confirm the settings fit the screen.
+
 ## 3.0.4.7 — 2026-11-19
 
 **Quaffee Driver:** 0.5.9 (unchanged).

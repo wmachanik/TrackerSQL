@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- Per contact: Order Done must not send the Quaffee Lovers welcome or grant the shop member role. -->
+  <command type="alter">
+    <![CDATA[
+      IF OBJECT_ID(N'dbo.QuaffeeLoversGrantTbl', N'U') IS NOT NULL
+         AND COL_LENGTH(N'dbo.QuaffeeLoversGrantTbl', N'ExcludeFromInvite') IS NULL
+      BEGIN
+          ALTER TABLE dbo.QuaffeeLoversGrantTbl ADD ExcludeFromInvite BIT NOT NULL
+              CONSTRAINT DF_QuaffeeLoversGrantTbl_ExcludeFromInvite DEFAULT (0);
+      END
+    ]]>
+  </command>
+</root>

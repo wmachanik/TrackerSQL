@@ -461,16 +461,20 @@ namespace TrackerSQL.Tools
             {
                 try
                 {
-                    int contactId = _manager.CreateContactFromWooOrder(wooOrderId, UserName(), out string error);
-                    if (contactId <= 0)
+                    ContactDuplicateSet duplicates = _manager.FindNewContactDuplicates(wooOrderId, out string error);
+                    if (!string.IsNullOrEmpty(error) && (duplicates == null || !duplicates.Any))
                     {
-                        SetStatus(error ?? "Could not create contact.", true);
+                        SetStatus(error, true);
                         return;
                     }
 
-                    RefreshPreviewAfterImport(wooOrderId);
-                    SaveUiStateToSession(GetPreviewRows());
-                    RedirectToContactDetails(contactId);
+                    if (duplicates != null && duplicates.Any)
+                    {
+                        ShowWooDuplicatePrompt(wooOrderId, duplicates);
+                        return;
+                    }
+
+                    CreateWooContact(wooOrderId, confirmDuplicate: false);
                 }
                 catch (Exception ex)
                 {
@@ -534,6 +538,114 @@ namespace TrackerSQL.Tools
                 hdnWooLinkWooOrderId.Value = string.Empty;
             if (rblWooLinkCandidates != null)
                 rblWooLinkCandidates.Items.Clear();
+        }
+
+        private void ShowWooDuplicatePrompt(long wooOrderId, ContactDuplicateSet duplicates)
+        {
+            HideWooLinkPrompt();
+            string company = duplicates != null && duplicates.Company != null && duplicates.Company.Count > 0
+                ? duplicates.Company[0].CompanyName
+                : string.Empty;
+            int targetId = duplicates != null && duplicates.MergeTarget != null ? duplicates.MergeTarget.ContactID : 0;
+            hdnWooDupOrderId.Value = wooOrderId.ToString(CultureInfo.InvariantCulture);
+            hdnWooDupTargetId.Value = targetId.ToString(CultureInfo.InvariantCulture);
+            litWooDupTitle.Text = HttpUtility.HtmlEncode(MessageProvider.Get(MessageKeys.ContactDuplicate.Title));
+            litWooDupPrompt.Text = ContactDuplicateChecker.WarningHtml(duplicates, company);
+            litWooDupYes.Text = HttpUtility.HtmlEncode(MessageProvider.Get(MessageKeys.ContactDuplicate.TypeYes)) + " ";
+            txtWooDupYes.Text = string.Empty;
+            btnWooDupCreate.Text = MessageProvider.Get(MessageKeys.ContactDuplicate.Create);
+            btnWooDupMerge.Text = MessageProvider.Get(MessageKeys.ContactDuplicate.Merge);
+            btnWooDupMerge.Visible = targetId > 0;
+            btnWooDupIgnore.Text = MessageProvider.Get(MessageKeys.ContactDuplicate.Ignore);
+            pnlWooDupPrompt.Visible = true;
+        }
+
+        private void HideWooDuplicatePrompt()
+        {
+            if (pnlWooDupPrompt != null)
+                pnlWooDupPrompt.Visible = false;
+            if (hdnWooDupOrderId != null)
+                hdnWooDupOrderId.Value = string.Empty;
+            if (hdnWooDupTargetId != null)
+                hdnWooDupTargetId.Value = string.Empty;
+        }
+
+        private void CreateWooContact(long wooOrderId, bool confirmDuplicate)
+        {
+            int contactId = _manager.CreateContactFromWooOrder(wooOrderId, UserName(), confirmDuplicate, out string error);
+            if (contactId <= 0)
+            {
+                SetStatus(error ?? "Could not create contact.", true);
+                return;
+            }
+
+            HideWooDuplicatePrompt();
+            RefreshPreviewAfterImport(wooOrderId);
+            SaveUiStateToSession(GetPreviewRows());
+            RedirectToContactDetails(contactId);
+        }
+
+        protected void btnWooDupCreate_Click(object sender, EventArgs e)
+        {
+            if (!ContactDuplicateChecker.IsConfirmed(txtWooDupYes != null ? txtWooDupYes.Text : null))
+            {
+                SetStatus(MessageProvider.Get(MessageKeys.ContactDuplicate.YesRequired), true);
+                if (pnlWooDupPrompt != null)
+                    pnlWooDupPrompt.Visible = true;
+                return;
+            }
+
+            if (!long.TryParse(hdnWooDupOrderId.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long wooOrderId)
+                || wooOrderId <= 0)
+            {
+                SetStatus("Invalid Woo order.", true);
+                return;
+            }
+
+            try
+            {
+                CreateWooContact(wooOrderId, confirmDuplicate: true);
+            }
+            catch (Exception ex)
+            {
+                SetStatus(ex.Message, true);
+            }
+        }
+
+        protected void btnWooDupMerge_Click(object sender, EventArgs e)
+        {
+            if (!long.TryParse(hdnWooDupOrderId.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long wooOrderId)
+                || wooOrderId <= 0
+                || !int.TryParse(hdnWooDupTargetId.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int targetId)
+                || targetId <= 0)
+            {
+                SetStatus("No existing contact selected to merge into.", true);
+                return;
+            }
+
+            try
+            {
+                if (!_manager.MergeWooIntoExisting(wooOrderId, targetId, UserName(), out string error))
+                {
+                    SetStatus(error ?? "Merge failed.", true);
+                    return;
+                }
+
+                HideWooDuplicatePrompt();
+                RefreshPreviewAfterImport(wooOrderId);
+                SaveUiStateToSession(GetPreviewRows());
+                RedirectToContactDetails(targetId);
+            }
+            catch (Exception ex)
+            {
+                SetStatus(ex.Message, true);
+            }
+        }
+
+        protected void btnWooDupIgnore_Click(object sender, EventArgs e)
+        {
+            HideWooDuplicatePrompt();
+            SetStatus(MessageProvider.Get(MessageKeys.ContactDuplicate.Ignored), false);
         }
 
         protected void btnWooLinkConfirm_Click(object sender, EventArgs e)

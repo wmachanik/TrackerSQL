@@ -34,6 +34,7 @@ namespace TrackerSQL.Managers
         private readonly PersonsRepository _personsRepo = new PersonsRepository();
         private readonly WooCommerceMappingManager _mappingManager = new WooCommerceMappingManager();
 
+        private string _contactCreateBlock;
         private HashSet<long> _gearCategoryIds;
         private List<WooCategoryFilter> _categoryFilters;
         private string _categoryFilterMode;
@@ -550,41 +551,25 @@ namespace TrackerSQL.Managers
         }
 
         /// <summary>Create a Tracker contact from Woo shipping/billing, then caller opens Contact Details.</summary>
-        public int CreateContactFromWooOrder(long wooOrderId, string updatedBy, out string error)
+        public int CreateContactFromWooOrder(long wooOrderId, string updatedBy, bool confirmDuplicate, out string error)
         {
             error = null;
-            if (wooOrderId <= 0)
-            {
-                error = "Invalid Woo order.";
+            WooOrderDto order;
+            WooOrderImportPreviewRow preview;
+            Contact contact = PrepareNewWooContact(wooOrderId, out order, out preview, out error);
+            if (contact == null)
                 return 0;
+
+            if (!confirmDuplicate)
+            {
+                ContactDuplicateSet duplicates = DuplicatesFor(contact);
+                if (duplicates.Any)
+                {
+                    error = MessageProvider.Get(MessageKeys.ContactDuplicate.YesRequired);
+                    return 0;
+                }
             }
 
-            if (!_settingsManager.TryGetApiCredentials(out WooCommerceApiClient.ApiCredentials creds, out error))
-                return 0;
-
-            EnsurePreviewContext();
-            WooOrderDto order = _api.GetOrder(creds, wooOrderId);
-            if (order == null)
-            {
-                error = "Woo order not found.";
-                return 0;
-            }
-
-            var preview = BuildPreview(order);
-            if (preview.UseZzName)
-            {
-                error = "Gear-only (ZZName) orders do not create contacts.";
-                return 0;
-            }
-
-            if (preview.MatchedContactId.HasValue && preview.MatchedContactId.Value > 0)
-            {
-                error = "Contact already exists — use Update contact if shipping details changed.";
-                return 0;
-            }
-
-            WooAddressDto ship = order.Shipping ?? new WooAddressDto();
-            Contact contact = BuildContactFromWoo(order, preview, ship);
             int newId = _contactsRepo.Insert(contact);
             if (newId <= 0)
             {
@@ -603,6 +588,119 @@ namespace TrackerSQL.Managers
                 updatedBy);
 
             return newId;
+        }
+
+        /// <summary>Matches for a Woo contact that has not been saved yet. Empty when the order cannot create a contact.</summary>
+        public ContactDuplicateSet FindNewContactDuplicates(long wooOrderId, out string error)
+        {
+            Contact contact = PrepareNewWooContact(wooOrderId, out _, out _, out error);
+            if (contact == null)
+                return new ContactDuplicateSet();
+            return DuplicatesFor(contact);
+        }
+
+        /// <summary>Fill blank fields on an existing contact from the Woo order. Does not create a contact.</summary>
+        public bool MergeWooIntoExisting(long wooOrderId, int targetId, string updatedBy, out string error)
+        {
+            error = null;
+            if (targetId <= 0)
+            {
+                error = "No existing contact selected to merge into.";
+                return false;
+            }
+
+            Contact incoming = PrepareNewWooContact(wooOrderId, out _, out _, out error);
+            if (incoming == null)
+                return false;
+
+            Contact existing = _contactsRepo.GetById(targetId);
+            if (existing == null)
+            {
+                error = "Existing contact not found for merge.";
+                return false;
+            }
+
+            Contact before = _contactsRepo.GetById(targetId);
+            FillBlankContactFields(existing, incoming);
+            if (!_contactsRepo.Update(existing))
+            {
+                error = "Merge failed — could not update the existing contact.";
+                return false;
+            }
+
+            ContactChangeLogManager.LogDiff(
+                targetId,
+                before,
+                existing,
+                ContactChangeLogManager.SourceWooImport,
+                "Merged Woo contact fields into existing contact",
+                updatedBy);
+            return true;
+        }
+
+        private Contact PrepareNewWooContact(long wooOrderId, out WooOrderDto order, out WooOrderImportPreviewRow preview, out string error)
+        {
+            order = null;
+            preview = null;
+            error = null;
+            if (wooOrderId <= 0)
+            {
+                error = "Invalid Woo order.";
+                return null;
+            }
+
+            if (!_settingsManager.TryGetApiCredentials(out WooCommerceApiClient.ApiCredentials creds, out error))
+                return null;
+
+            EnsurePreviewContext();
+            order = _api.GetOrder(creds, wooOrderId);
+            if (order == null)
+            {
+                error = "Woo order not found.";
+                return null;
+            }
+
+            preview = BuildPreview(order);
+            if (preview.UseZzName)
+            {
+                error = "Gear-only (ZZName) orders do not create contacts.";
+                return null;
+            }
+
+            if (preview.MatchedContactId.HasValue && preview.MatchedContactId.Value > 0)
+            {
+                error = "Contact already exists — use Update contact if shipping details changed.";
+                return null;
+            }
+
+            WooAddressDto ship = order.Shipping ?? new WooAddressDto();
+            return BuildContactFromWoo(order, preview, ship);
+        }
+
+        private static ContactDuplicateSet DuplicatesFor(Contact contact)
+        {
+            if (contact == null)
+                return new ContactDuplicateSet();
+            string cell = string.IsNullOrWhiteSpace(contact.CellNumber) ? contact.PhoneNumber : contact.CellNumber;
+            return new ContactDuplicateChecker().Find(
+                contact.CompanyName, contact.EmailAddress, contact.AltEmailAddress, cell, null);
+        }
+
+        private static void FillBlankContactFields(Contact target, Contact source)
+        {
+            if (target == null || source == null)
+                return;
+            if (string.IsNullOrWhiteSpace(target.ContactFirstName)) target.ContactFirstName = source.ContactFirstName;
+            if (string.IsNullOrWhiteSpace(target.ContactLastName)) target.ContactLastName = source.ContactLastName;
+            if (string.IsNullOrWhiteSpace(target.BillingAddress)) target.BillingAddress = source.BillingAddress;
+            if (string.IsNullOrWhiteSpace(target.PostalCode)) target.PostalCode = source.PostalCode;
+            if (string.IsNullOrWhiteSpace(target.StateOrProvince)) target.StateOrProvince = source.StateOrProvince;
+            if (string.IsNullOrWhiteSpace(target.CountryOrRegion)) target.CountryOrRegion = source.CountryOrRegion;
+            if (!target.AreaID.HasValue || target.AreaID.Value <= 0) target.AreaID = source.AreaID;
+            if (string.IsNullOrWhiteSpace(target.PhoneNumber)) target.PhoneNumber = source.PhoneNumber;
+            if (string.IsNullOrWhiteSpace(target.CellNumber)) target.CellNumber = source.CellNumber;
+            if (string.IsNullOrWhiteSpace(target.EmailAddress)) target.EmailAddress = source.EmailAddress;
+            if (string.IsNullOrWhiteSpace(target.Notes)) target.Notes = source.Notes;
         }
 
         /// <summary>Build the Update-contact checklist offer for a Woo order.</summary>
@@ -1019,7 +1117,10 @@ namespace TrackerSQL.Managers
                     if (orderId <= 0)
                     {
                         result.Failed++;
-                        result.Messages.Add("Failed Woo #" + preview.WooOrderNumber + " — could not save Tracker order.");
+                        string why = string.IsNullOrWhiteSpace(_contactCreateBlock)
+                            ? "could not save Tracker order."
+                            : _contactCreateBlock;
+                        result.Messages.Add("Failed Woo #" + preview.WooOrderNumber + " — " + why);
                         continue;
                     }
 
@@ -3074,6 +3175,31 @@ namespace TrackerSQL.Managers
                         decision.Steps.Add(MessageProvider.Get(MessageKeys.WooCommerce.ImportDatesNoPrepRules));
                     }
 
+                    var slotRules = prepRules
+                        .Select(r => new PrepRule
+                        {
+                            PrepDayOfWeekID = (r.PrepDayOfWeekID ?? 0) >= 1 && (r.PrepDayOfWeekID ?? 0) <= 7
+                                ? (r.PrepDayOfWeekID.Value - 1)
+                                : (r.PrepDayOfWeekID ?? 0),
+                            DeliveryDelayDays = r.DeliveryDelayDays ?? 0
+                        })
+                        .ToList();
+                    DateTime orderedForSlot = TimeZoneUtils.Now();
+                    if (AreaPrepSlot.TryNext(slotRules, orderedForSlot, out DateTime slotPrep, out DateTime slotDelivery))
+                    {
+                        decision.PrepDate = slotPrep.Date;
+                        decision.DeliveryDate = slotDelivery.Date;
+                        if (decision.PrepDate < today)
+                            decision.PrepDate = today <= decision.DeliveryDate ? today : decision.DeliveryDate;
+                        decision.Summary = MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesPrepSlot,
+                            AreaPrepSlot.CutoffHour,
+                            decision.PrepDate, FormatWeekday(decision.PrepDate),
+                            decision.DeliveryDate, FormatWeekday(decision.DeliveryDate));
+                        decision.Steps.Add(decision.Summary);
+                        return decision;
+                    }
+
                     DateTime calendarDelivery = today;
                     DateTime calendarPrep = tools.GetNextPreparationDateByAreaID(areaId.Value, ref calendarDelivery);
                     bool calendarOk = calendarPrep > DateTime.MinValue && calendarDelivery > DateTime.MinValue;
@@ -3092,6 +3218,7 @@ namespace TrackerSQL.Managers
                     DateTime orderedAt = TimeZoneUtils.Now();
                     DeliveryPromiseResult promise = new DeliveryPromiseManager().GetPromisedDate(
                         areaId, orderedAt, areaName);
+                    bool promiseSkipped = false;
                     if (promise.FoundRule && promise.PromisedDate.HasValue)
                     {
                         string notes = string.IsNullOrWhiteSpace(promise.Notes)
@@ -3107,6 +3234,16 @@ namespace TrackerSQL.Managers
                             FormatWeekday(promise.PromisedDate.Value),
                             notes));
 
+                        if (prepRules.Count > 0 && !PromiseMatchesAreaDeliveryDay(prepRules, promise.PromisedDate.Value))
+                        {
+                            promiseSkipped = true;
+                            decision.Steps.Add(MessageProvider.Format(
+                                MessageKeys.WooCommerce.ImportDatesPromiseNotAreaDay,
+                                promise.PromisedDate.Value,
+                                FormatWeekday(promise.PromisedDate.Value)));
+                        }
+                        else
+                        {
                         decision.DeliveryDate = promise.PromisedDate.Value.Date;
                         decision.PrepDate = tools.CalculatePrepDateForAreaDelivery(areaId.Value, decision.DeliveryDate);
                         if (decision.PrepDate > decision.DeliveryDate)
@@ -3120,10 +3257,14 @@ namespace TrackerSQL.Managers
                             decision.PrepDate, FormatWeekday(decision.PrepDate));
                         decision.Steps.Add(decision.Summary);
                         return decision;
+                        }
                     }
 
-                    decision.Steps.Add(MessageProvider.Format(
-                        MessageKeys.WooCommerce.ImportDatesNoPromise, orderedAt));
+                    if (!promiseSkipped)
+                    {
+                        decision.Steps.Add(MessageProvider.Format(
+                            MessageKeys.WooCommerce.ImportDatesNoPromise, orderedAt));
+                    }
 
                     if (calendarOk)
                     {
@@ -3208,6 +3349,28 @@ namespace TrackerSQL.Managers
             }
         }
 
+        /// <summary>
+        /// AreaPrepDaysTbl.PrepDayOfWeekID is 1=Sunday … 7=Saturday. A website promise is only used
+        /// when that weekday is one of those delivery days.
+        /// </summary>
+        private static bool PromiseMatchesAreaDeliveryDay(List<AreaPrepDays> prepRules, DateTime promised)
+        {
+            int promisedDow = (int)promised.DayOfWeek;
+            foreach (AreaPrepDays row in prepRules)
+            {
+                if (row == null)
+                    continue;
+                int prepId = row.PrepDayOfWeekID ?? 0;
+                if (prepId < 1 || prepId > 7)
+                    continue;
+                int delay = row.DeliveryDelayDays ?? 0;
+                int deliveryDow = ((prepId - 1 + delay) % 7 + 7) % 7;
+                if (deliveryDow == promisedDow)
+                    return true;
+            }
+            return false;
+        }
+
         private static string DescribePrepRule(AreaPrepDays row)
         {
             if (row == null)
@@ -3264,6 +3427,7 @@ namespace TrackerSQL.Managers
         private long ResolveContactId(WooOrderDto order, WooOrderImportPreviewRow preview, WooAddressDto ship, string updatedBy, out bool contactCreated)
         {
             contactCreated = false;
+            _contactCreateBlock = null;
             if (preview.UseZzName)
                 return SystemConstants.CustomerConstants.SundryCustomerID;
 
@@ -3272,6 +3436,18 @@ namespace TrackerSQL.Managers
             if (contact == null)
             {
                 contact = BuildContactFromWoo(order, preview, ship);
+                ContactDuplicateSet duplicates = DuplicatesFor(contact);
+                if (duplicates.Any)
+                {
+                    Contact match = duplicates.MergeTarget;
+                    string name = match != null && !string.IsNullOrWhiteSpace(match.CompanyName)
+                        ? match.CompanyName.Trim()
+                        : "contact";
+                    int id = match != null ? match.ContactID : 0;
+                    _contactCreateBlock = MessageProvider.Format(MessageKeys.ContactDuplicate.WooImportBlocked, name, id);
+                    return 0;
+                }
+
                 int newId = _contactsRepo.Insert(contact);
                 if (newId <= 0)
                     return 0;

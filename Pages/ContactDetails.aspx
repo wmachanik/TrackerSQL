@@ -269,6 +269,10 @@
                     <div class="confirm-modal-option">
                         <asp:Literal ID="litDuplicatePrompt" runat="server" />
                     </div>
+                    <asp:Panel ID="pnlDuplicateYes" runat="server" Visible="false" CssClass="confirm-modal-option">
+                        <asp:Literal ID="litDuplicateYes" runat="server" />
+                        <asp:TextBox ID="txtDuplicateYes" runat="server" MaxLength="8" Width="8em" AutoCompleteType="Disabled" />
+                    </asp:Panel>
                     <div class="button-row confirm-modal-buttons">
                         <asp:Button ID="btnDuplicateAddAnyway" runat="server" Text="Add as new (unique name)"
                             CssClass="filter-panel-btn" OnClick="btnDuplicateAddAnyway_Click"
@@ -357,6 +361,15 @@
                                     <tr>
                                         <td>Shop role</td>
                                         <td><asp:Label ID="lblWooShopRole" runat="server" Text="&mdash;" /></td>
+                                    </tr>
+                                    <tr id="trQuaffeeExclude" runat="server">
+                                        <td>Member Invite</td>
+                                        <td>
+                                            <asp:CheckBox ID="chkQuaffeeExcludeFromInvite" runat="server" AutoPostBack="true"
+                                                Text="Do Not Invite As Member" TextAlign="Right"
+                                                OnCheckedChanged="chkQuaffeeExcludeFromInvite_CheckedChanged" CausesValidation="false"
+                                                ToolTip="Order Done and the invite list will not send the welcome or grant the shop member role. Force Member on this page still can." />
+                                        </td>
                                     </tr>
                                     <tr id="trQuaffeeLoversStatus" runat="server">
                                         <td>Quaffee Lovers</td>

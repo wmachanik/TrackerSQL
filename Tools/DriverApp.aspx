@@ -15,7 +15,6 @@
 
         <asp:Panel ID="pnlSettings" runat="server" Visible="false" CssClass="complex-form-section driver-app-settings">
             <h3>Settings</h3>
-            <asp:Literal ID="litMessage" runat="server" />
 
             <h4 class="gps-settings-heading">Completing Deliveries</h4>
             <table class="detail-form-table sys-prefs-form-table driver-app-form">
@@ -29,7 +28,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <td class="sys-prefs-label">Proof of delivery</td>
+                    <td class="sys-prefs-label">Proof of Delivery</td>
                     <td class="sys-prefs-field">
                         <asp:CheckBox ID="chkSendConfirmation" runat="server" Text="Email the client the proof of delivery" />
                         <div class="driver-app-help">A PDF with the order, what was delivered or is still to follow, who received it, when,
@@ -38,7 +37,16 @@
                     </td>
                 </tr>
                 <tr>
-                    <td class="sys-prefs-label">How it was delivered</td>
+                    <td class="sys-prefs-label">Quaffee Lovers</td>
+                    <td class="sys-prefs-field">
+                        <asp:CheckBox ID="chkAutoInviteLover" runat="server" Text="Send the welcome and grant the member role when the driver completes the order" />
+                        <div class="driver-app-help">On by default. When Order Done above is on, and this delivery brings the contact to the shop-order count,
+                            Tracker sends the Quaffee Lovers welcome and grants the member role. The member discount applies to their next shop order, not this one.
+                            When this is off, they stay on the invite list for the office. If Order Done is off, the office still chooses when they complete the order.</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="sys-prefs-label">How It Was Delivered</td>
                     <td class="sys-prefs-field">
                         <a href="../Pages/Lookups.aspx?tab=Delivery%20Outcomes">Lookups → Delivery Outcomes</a>
                         <div class="driver-app-help">The choices the driver picks from (e.g. "Handed to the contact", "Collected", "Nobody there"):
@@ -46,7 +54,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <td class="sys-prefs-label">Supplier collections</td>
+                    <td class="sys-prefs-label">Supplier Collections</td>
                     <td class="sys-prefs-field">
                         <a href="../Pages/Lookups.aspx?tab=Contact%20Types">Lookups → Contact Types</a>
                         <div class="driver-app-help">Tick <strong>Collection only</strong> on a contact type (e.g. Supplier) so stops
@@ -60,7 +68,7 @@
             <h4 class="gps-settings-heading">Signature and Terms</h4>
             <table class="detail-form-table sys-prefs-form-table driver-app-form">
                 <tr>
-                    <td class="sys-prefs-label"><label for="<%= txtTerms.ClientID %>">Terms accepted on signing</label></td>
+                    <td class="sys-prefs-label"><label for="<%= txtTerms.ClientID %>">Terms Accepted on Signing</label></td>
                     <td class="sys-prefs-field">
                         <asp:TextBox ID="txtTerms" runat="server" TextMode="MultiLine" Rows="4" MaxLength="1000" CssClass="sys-prefs-input driver-app-terms" />
                         <div class="driver-app-help">Shown with a tick box above the signature on the app; a signature needs the box ticked.
@@ -68,7 +76,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <td class="sys-prefs-label"><label for="<%= txtTermsUrl.ClientID %>">Full terms link</label></td>
+                    <td class="sys-prefs-label"><label for="<%= txtTermsUrl.ClientID %>">Full Terms Link</label></td>
                     <td class="sys-prefs-field">
                         <asp:TextBox ID="txtTermsUrl" runat="server" MaxLength="300" TextMode="Url" CssClass="sys-prefs-input" />
                         <div class="driver-app-help">Opens from the app ("Read the terms") and is printed on the proof of delivery.</div>
@@ -79,21 +87,21 @@
             <h4 class="gps-settings-heading">Notes and Calls</h4>
             <table class="detail-form-table sys-prefs-form-table driver-app-form">
                 <tr>
-                    <td class="sys-prefs-label">Notes to the office</td>
+                    <td class="sys-prefs-label">Notes to the Office</td>
                     <td class="sys-prefs-field">
                         <asp:CheckBox ID="chkNotesToOffice" runat="server" Text="Drivers may email their delivery note to the office" />
                         <div class="driver-app-help">For example when the client asks for a change to their order.</div>
                     </td>
                 </tr>
                 <tr>
-                    <td class="sys-prefs-label"><label for="<%= txtOfficeEmail.ClientID %>">Office email</label></td>
+                    <td class="sys-prefs-label"><label for="<%= txtOfficeEmail.ClientID %>">Office Email</label></td>
                     <td class="sys-prefs-field">
                         <asp:TextBox ID="txtOfficeEmail" runat="server" MaxLength="200" TextMode="Email" CssClass="sys-prefs-input driver-app-short" />
                         <div class="driver-app-help">Where driver notes go. Leave empty to use the orders address (<asp:Literal ID="litOrdersEmail" runat="server" />).</div>
                     </td>
                 </tr>
                 <tr>
-                    <td class="sys-prefs-label"><label for="<%= txtLandlines.ClientID %>">Landline numbers start with</label></td>
+                    <td class="sys-prefs-label"><label for="<%= txtLandlines.ClientID %>">Landline Numbers Start With</label></td>
                     <td class="sys-prefs-field">
                         <asp:TextBox ID="txtLandlines" runat="server" MaxLength="200" CssClass="sys-prefs-input driver-app-short" />
                         <div class="driver-app-help">Separate with commas, e.g. <code>021, 011, 087</code>. The app offers only Call (no WhatsApp)
@@ -103,9 +111,10 @@
             </table>
 
             <div class="button-row driver-app-save">
-                <asp:Button ID="btnSaveSettings" runat="server" Text="Save settings" CssClass="filter-panel-btn" OnClick="btnSaveSettings_Click" />
+                <asp:Button ID="btnSaveSettings" runat="server" Text="Save Settings" CssClass="filter-panel-btn" OnClick="btnSaveSettings_Click" />
                 <span class="sys-prefs-saved-hint"><asp:Literal ID="litSettingsInfo" runat="server" /></span>
             </div>
+            <asp:Literal ID="litMessage" runat="server" />
         </asp:Panel>
 
         <asp:Panel ID="pnlRelated" runat="server" Visible="false" CssClass="complex-form-section driver-app-related">

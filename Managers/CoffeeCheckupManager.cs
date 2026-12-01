@@ -1091,17 +1091,33 @@ namespace TrackerSQL.Managers
                 bool wasOverdue = cycleDue.Value.Date < windowStart;
                 DateTime deliveryTarget = wasOverdue ? windowStart : cycleDue.Value.Date;
 
-                var calc = dateCalculator.CalculateOptimalWeeklyDeliveryDates(
-                    order.Summary.ContactID.Value,
-                    deliveryTarget);
+                var rules = _areasRepository.GetPrepRulesForContact(order.Summary.ContactID.Value);
+                bool monthly = order.Summary.RecurringTypeID == 5;
+                DateTime alignedDelivery;
+                if (monthly)
+                {
+                    var monthPair = dateCalculator.AlignMonthlyDeliveryToArea(rules, cycleDue.Value.Date);
+                    order.PrepDate = monthPair.PrepDate;
+                    alignedDelivery = monthPair.DeliveryDate.Date;
+                }
+                else if (AreaPrepSlot.TryNext(rules, TimeZoneUtils.Now(), out DateTime slotPrep, out DateTime slotDelivery))
+                {
+                    order.PrepDate = slotPrep;
+                    alignedDelivery = slotDelivery;
+                }
+                else
+                {
+                    var calc = dateCalculator.CalculateOptimalWeeklyDeliveryDates(
+                        order.Summary.ContactID.Value,
+                        deliveryTarget);
+                    order.PrepDate = calc.PrepDate;
+                    alignedDelivery = calc.DeliveryDate.Date;
+                }
 
-                order.PrepDate = calc.PrepDate;
-                DateTime alignedDelivery = calc.DeliveryDate.Date;
-
-                if (alignedDelivery < windowStart)
+                if (!monthly && alignedDelivery < windowStart)
                     alignedDelivery = windowStart;
 
-                if (alignedDelivery > windowEnd)
+                if (!monthly && alignedDelivery > windowEnd)
                 {
                     AreaDeliveryMatrix.EnsureBuilt();
                     int areaId = _areasRepository.GetAreaIdByContactId(order.Summary.ContactID.Value);
@@ -1197,19 +1213,22 @@ namespace TrackerSQL.Managers
                     }
 
                     int areaId = contact.AreaID > 0 ? contact.AreaID : _areasRepository.GetAreaIdByContactId(contactId);
-                    var closest = AreaDeliveryMatrix.ChooseClosest(areaId, summary.NextDateRequired ?? windowStart);
-                    if (closest.HasValue)
+                    if (order.PrepDate <= DateTime.MinValue)
                     {
-                        var chosenDelivery = closest.Value.delivery;
-                        var chosenPrep = closest.Value.prep;
-
-                        if (chosenDelivery != summary.NextDateRequired?.Date)
+                        var closest = AreaDeliveryMatrix.ChooseClosest(areaId, summary.NextDateRequired ?? windowStart);
+                        if (closest.HasValue)
                         {
-                            AppLogger.WriteLog(SystemConstants.LogTypes.SendCheckup,
-                                $"MatrixAdjust: Cust={contactId} OrigDel={summary.NextDateRequired:yyyy-MM-dd} -> {chosenDelivery:yyyy-MM-dd}");
-                            summary.NextDateRequired = chosenDelivery;
+                            var chosenDelivery = closest.Value.delivery;
+                            var chosenPrep = closest.Value.prep;
+
+                            if (chosenDelivery != summary.NextDateRequired?.Date)
+                            {
+                                AppLogger.WriteLog(SystemConstants.LogTypes.SendCheckup,
+                                    $"MatrixAdjust: Cust={contactId} OrigDel={summary.NextDateRequired:yyyy-MM-dd} -> {chosenDelivery:yyyy-MM-dd}");
+                                summary.NextDateRequired = chosenDelivery;
+                            }
+                            order.PrepDate = chosenPrep;
                         }
-                        order.PrepDate = chosenPrep;
                     }
 
                     // Re-check expiry after matrix alignment (delivery may have moved)
@@ -1814,15 +1833,24 @@ namespace TrackerSQL.Managers
 
                 // One order header, then a line per due item (not a new order per line).
                 OrderTblData pOrderData = CreateBaseOrder(pContact, optimalPrepDate, optimalDeliveryDate, pOrderType);
-                if (usedGroupItem)
+                string itemList = string.Join(", ", lines.Select(line =>
                 {
-                    string groupNote = SystemConstants.UIConstants.LastOrderGroupNote;
-                    pOrderData.Notes = string.IsNullOrEmpty(pOrderData.Notes)
-                        ? groupNote
-                        : pOrderData.Notes + "; " + groupNote;
-                    if (pOrderData.Notes.Length > 255)
-                        pOrderData.Notes = pOrderData.Notes.Substring(0, 255);
-                }
+                    string desc = GetCachedItemDescription(line.ItemID);
+                    if (string.IsNullOrWhiteSpace(desc))
+                        desc = "Item " + line.ItemID.ToString();
+                    return desc + " x " + line.ItemQty.ToString("0.###");
+                }));
+                pOrderData.Notes = MessageProvider.Format(
+                    MessageKeys.CoffeeCheckup.OrderNoteWithItems,
+                    pOrderType,
+                    FormatContactDisplayName(pContact),
+                    itemList);
+                if (usedGroupItem)
+                    pOrderData.Notes += "; " + SystemConstants.UIConstants.LastOrderGroupNote;
+                if (!string.IsNullOrEmpty(pContact.Notes))
+                    pOrderData.Notes += "; " + pContact.Notes;
+                if (pOrderData.Notes.Length > 255)
+                    pOrderData.Notes = pOrderData.Notes.Substring(0, 255);
 
                 // Recurring orders carry their own flag (delivery note, dispatch note, gift, ...).
                 var recurringLine = lines.FirstOrDefault(line => line.RecurringOrder && line.RecurringOrderItemID > 0);

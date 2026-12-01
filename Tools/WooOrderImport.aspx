@@ -308,6 +308,30 @@
                         </div>
                     </div>
                 </asp:Panel>
+
+                <asp:Panel ID="pnlWooDupPrompt" runat="server" CssClass="confirm-modal-overlay" Visible="false"
+                    data-tracker-unsaved-ignore="1">
+                    <div class="confirm-modal">
+                        <h2><asp:Literal ID="litWooDupTitle" runat="server" /></h2>
+                        <div class="confirm-modal-option">
+                            <asp:Literal ID="litWooDupPrompt" runat="server" />
+                        </div>
+                        <div class="confirm-modal-option">
+                            <asp:Literal ID="litWooDupYes" runat="server" />
+                            <asp:TextBox ID="txtWooDupYes" runat="server" MaxLength="8" Width="8em" AutoCompleteType="Disabled" />
+                        </div>
+                        <asp:HiddenField ID="hdnWooDupOrderId" runat="server" />
+                        <asp:HiddenField ID="hdnWooDupTargetId" runat="server" />
+                        <div class="button-row confirm-modal-buttons">
+                            <asp:Button ID="btnWooDupCreate" runat="server" CssClass="filter-panel-btn"
+                                OnClick="btnWooDupCreate_Click" CausesValidation="false" />
+                            <asp:Button ID="btnWooDupMerge" runat="server" CssClass="filter-panel-btn"
+                                OnClick="btnWooDupMerge_Click" CausesValidation="false" />
+                            <asp:Button ID="btnWooDupIgnore" runat="server" CssClass="filter-panel-btn"
+                                OnClick="btnWooDupIgnore_Click" CausesValidation="false" />
+                        </div>
+                    </div>
+                </asp:Panel>
             </asp:Panel>
         </ContentTemplate>
     </asp:UpdatePanel>

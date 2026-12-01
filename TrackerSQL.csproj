@@ -244,6 +244,8 @@
     <Content Include="Tools\DeliveryPromiseRules.aspx" />
     <Content Include="Tools\PostalAreaSetup.aspx" />
     <Content Include="Tools\ContactPostalFill.aspx" />
+    <Content Include="Tools\MergeContacts.aspx" />
+    <Content Include="Tools\FindDuplicateContacts.aspx" />
     <Content Include="Tools\QuaffeeLoversInvite.aspx" />
     <Content Include="Tools\WooOrderImport.aspx" />
     <Content Include="Pages\ItemGroups.aspx" />
@@ -307,12 +309,14 @@
     <Content Include="App_Data\SQLCommands-WooCommerce-05.xml" />
     <Content Include="App_Data\SQLCommands-WooCommerce-06.xml" />
     <Content Include="App_Data\SQLCommands-WooCommerce-07.xml" />
+    <Content Include="App_Data\SQLCommands-WooCommerce-08.xml" />
     <Content Include="App_Data\SQLCommands-DeliveryPromise-01.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-DeliveryPromise-01.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-CourierServices-01.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-People-IsDispatched-01.xml" />
     <Content Include="App_Data\SQLCommands-Postal-01.xml" />
     <Content Include="App_Data\SQLCommands-ContactChangeLog-01.xml" />
+    <Content Include="App_Data\SQLCommands-ContactMerge-01.xml" />
     <Content Include="Data\geo-south-africa-postal_EN.csv" />
     <Content Include="Data\area-place-presets.json" />
     <Content Include="Tools\SystemTools.aspx" />
@@ -376,6 +380,7 @@
     <Content Include="App_Data\SQLCommands-DriverGps-16.xml" />
     <Content Include="App_Data\SQLCommands-DriverGps-17.xml" />
     <Content Include="App_Data\SQLCommands-DriverGps-18.xml" />
+    <Content Include="App_Data\SQLCommands-DriverGps-19.xml" />
     <Content Include="App_Data\SQLCommands-SupplierContacts-01.xml" />
     <Content Include="App_Data\SQLCommands-ClientMail-01.xml" />
     <Content Include="App_Data\SQLCommands-RecurringPause-01.xml" />
@@ -391,6 +396,7 @@
     <Content Include="App_Data\GoLive\SQLCommands-DriverGps-16.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-DriverGps-17.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-DriverGps-18.xml" />
+    <Content Include="App_Data\GoLive\SQLCommands-DriverGps-19.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-SupplierContacts-01.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-ClientMail-01.xml" />
     <Content Include="App_Data\SQLCommands-OrderDone-01.xml" />
@@ -398,10 +404,12 @@
     <Content Include="App_Data\SQLCommands-OrderDone-02.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-OrderDone-02.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-ContactChangeLog-01.xml" />
+    <Content Include="App_Data\GoLive\SQLCommands-ContactMerge-01.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-WooCommerce-04.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-WooCommerce-05.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-WooCommerce-06.xml" />
     <Content Include="App_Data\GoLive\SQLCommands-WooCommerce-07.xml" />
+    <Content Include="App_Data\GoLive\SQLCommands-WooCommerce-08.xml" />
     <Content Include="Web.config" />
     <Content Include=".well-known\web.config" />
     <Content Include="Styles\Web.config" />
@@ -884,6 +892,7 @@
     <Compile Include="Classes\showMessageBox.cs" />
     <Compile Include="Classes\TimeZoneUtils.cs" />
     <Compile Include="Classes\TrackerDb.cs" />
+    <Compile Include="Classes\AreaPrepSlot.cs" />
     <Compile Include="Classes\TrackerTools.cs" />
     <Compile Include="Classes\UserPreferences.cs" />
     <Compile Include="Classes\UserPreferencesHelper.cs" />
@@ -1232,6 +1241,11 @@
     <Compile Include="Managers\SaPostalCodeManager.cs" />
     <Compile Include="Managers\PostalAreaSetupManager.cs" />
     <Compile Include="Managers\ContactPostalFillManager.cs" />
+    <Compile Include="Managers\ContactDuplicateChecker.cs" />
+    <Compile Include="Managers\ContactDuplicateScanManager.cs" />
+    <Compile Include="Models\ContactDuplicateScanModels.cs" />
+    <Compile Include="Repositories\ContactDuplicateScanRepository.cs" />
+    <Compile Include="Managers\ContactMergeManager.cs" />
     <Compile Include="Managers\CustomerLocationManager.cs" />
     <Compile Include="Managers\WalkInOrderSite.cs" />
     <Compile Include="Managers\ZzNameDeliverTo.cs" />
@@ -1286,6 +1300,22 @@
     </Compile>
     <Compile Include="Tools\PostalAreaSetup.aspx.designer.cs">
       <DependentUpon>PostalAreaSetup.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Models\ContactMergeModels.cs" />
+    <Compile Include="Repositories\ContactMergeRepository.cs" />
+    <Compile Include="Tools\MergeContacts.aspx.cs">
+      <DependentUpon>MergeContacts.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Tools\MergeContacts.aspx.designer.cs">
+      <DependentUpon>MergeContacts.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Tools\FindDuplicateContacts.aspx.cs">
+      <DependentUpon>FindDuplicateContacts.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Tools\FindDuplicateContacts.aspx.designer.cs">
+      <DependentUpon>FindDuplicateContacts.aspx</DependentUpon>
     </Compile>
     <Compile Include="Tools\ContactPostalFill.aspx.cs">
       <DependentUpon>ContactPostalFill.aspx</DependentUpon>

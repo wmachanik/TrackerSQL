@@ -34,11 +34,10 @@ namespace TrackerSQL.Repositories
         {
             const string sql = @"
                 SELECT
-                    AreaID,
                     PrepDayOfWeekID,
-                    DeliveryDelay,
+                    DeliveryDelayDays,
                     DeliveryOrder
-                FROM AreasTbl
+                FROM AreaPrepDaysTbl
                 WHERE AreaID = @AreaID
                 ORDER BY DeliveryOrder, PrepDayOfWeekID";
 
@@ -58,12 +57,7 @@ namespace TrackerSQL.Repositories
             {
                 while (rdr != null && rdr.Read())
                 {
-                    list.Add(new PrepRule
-                    {
-                        PrepDayOfWeekID = GetValue<int>(rdr, "PrepDayOfWeekID"),
-                        DeliveryDelayDays = GetValue<int>(rdr, "DeliveryDelay"),
-                        DeliveryOrder = GetValue<int>(rdr, "DeliveryOrder")
-                    });
+                    list.Add(MapPrepRule(rdr));
                 }
             }
 
@@ -71,21 +65,19 @@ namespace TrackerSQL.Repositories
         }
 
         /// <summary>
-        /// Gets prep rules for a contact by joining to the contact's assigned area.
-        /// This is the SQL-based replacement for the legacy AreaTblDAL approach.
+        /// Prep rows for the contact's area (AreaPrepDaysTbl), not the single AreasTbl day.
         /// </summary>
         public List<PrepRule> GetPrepRulesForContact(int contactId)
         {
             const string sql = @"
                 SELECT
-                    a.AreaID,
-                    a.PrepDayOfWeekID,
-                    a.DeliveryDelay,
-                    1 AS DeliveryOrder
+                    p.PrepDayOfWeekID,
+                    p.DeliveryDelayDays,
+                    p.DeliveryOrder
                 FROM ContactsTbl c
-                INNER JOIN AreasTbl a ON c.AreaID = a.AreaID
+                INNER JOIN AreaPrepDaysTbl p ON p.AreaID = c.AreaID
                 WHERE c.ContactID = @ContactID
-                ORDER BY a.PrepDayOfWeekID";
+                ORDER BY p.DeliveryOrder, p.PrepDayOfWeekID";
 
             var parameters = new List<DBParameter>
             {
@@ -103,16 +95,26 @@ namespace TrackerSQL.Repositories
             {
                 while (rdr != null && rdr.Read())
                 {
-                    list.Add(new PrepRule
-                    {
-                        PrepDayOfWeekID = GetValue<int>(rdr, "PrepDayOfWeekID"),
-                        DeliveryDelayDays = GetValue<int>(rdr, "DeliveryDelay"),
-                        DeliveryOrder = GetValue<int>(rdr, "DeliveryOrder")
-                    });
+                    list.Add(MapPrepRule(rdr));
                 }
             }
 
             return list;
+        }
+
+        /// <summary>
+        /// AreaPrepDaysTbl stores 1=Sunday … 7=Saturday. PrepRule uses .NET DayOfWeek (0=Sunday … 6=Saturday).
+        /// </summary>
+        private static PrepRule MapPrepRule(IDataReader rdr)
+        {
+            int storedDow = GetValue<int>(rdr, "PrepDayOfWeekID");
+            int netDow = storedDow >= 1 && storedDow <= 7 ? storedDow - 1 : storedDow;
+            return new PrepRule
+            {
+                PrepDayOfWeekID = netDow,
+                DeliveryDelayDays = GetValue<int>(rdr, "DeliveryDelayDays"),
+                DeliveryOrder = GetValue<int>(rdr, "DeliveryOrder")
+            };
         }
 
         public string GetAreaName(int areaId)

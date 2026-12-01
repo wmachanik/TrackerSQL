@@ -57,6 +57,7 @@ UPDATE dbo.QuaffeeLoversGrantTbl SET
     InviteSentBy = @InviteSentBy,
     DismissedUtc = @DismissedUtc,
     DismissedBy = @DismissedBy,
+    ExcludeFromInvite = @ExcludeFromInvite,
     Notes = @Notes
 WHERE GrantID = @GrantID";
                 using (var db = new TrackerSQLDb())
@@ -67,10 +68,10 @@ WHERE GrantID = @GrantID";
             const string ins = @"
 INSERT INTO dbo.QuaffeeLoversGrantTbl (
     ContactID, WooCustomerId, MatchEmail, WooOrderCount, WooRoleAtGrant, AlreadyMemberOnWoo,
-    RoleGrantedUtc, WelcomeEmailSentUtc, RecordedBy, InviteSentUtc, InviteSentBy, DismissedUtc, DismissedBy, Notes)
+    RoleGrantedUtc, WelcomeEmailSentUtc, RecordedBy, InviteSentUtc, InviteSentBy, DismissedUtc, DismissedBy, ExcludeFromInvite, Notes)
 VALUES (
     @ContactID, @WooCustomerId, @MatchEmail, @WooOrderCount, @WooRoleAtGrant, @AlreadyMemberOnWoo,
-    @RoleGrantedUtc, @WelcomeEmailSentUtc, @RecordedBy, @InviteSentUtc, @InviteSentBy, @DismissedUtc, @DismissedBy, @Notes)";
+    @RoleGrantedUtc, @WelcomeEmailSentUtc, @RecordedBy, @InviteSentUtc, @InviteSentBy, @DismissedUtc, @DismissedBy, @ExcludeFromInvite, @Notes)";
             using (var db = new TrackerSQLDb())
                 db.ExecuteNonQuery(ins, Params(grant, includeId: false));
         }
@@ -107,6 +108,7 @@ LEFT JOIN dbo.QuaffeeLoversGrantTbl g ON g.ContactID = c.ContactID
 LEFT JOIN dbo.WooContactInfoTbl wc ON wc.ContactID = c.ContactID
 WHERE (g.DismissedUtc IS NULL)
   AND (g.WelcomeEmailSentUtc IS NULL)
+  AND (ISNULL(g.ExcludeFromInvite, 0) = 0)
 ORDER BY cnt.WooOrderCount DESC, c.CompanyName";
 
             var ps = new List<DBParameter>
@@ -154,6 +156,7 @@ ORDER BY cnt.WooOrderCount DESC, c.CompanyName";
             InviteSentBy = r["InviteSentBy"] as string,
             DismissedUtc = r["DismissedUtc"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["DismissedUtc"]),
             DismissedBy = r["DismissedBy"] as string,
+            ExcludeFromInvite = r["ExcludeFromInvite"] != DBNull.Value && Convert.ToBoolean(r["ExcludeFromInvite"]),
             Notes = r["Notes"] as string
         };
 
@@ -174,6 +177,7 @@ ORDER BY cnt.WooOrderCount DESC, c.CompanyName";
                 P("@InviteSentBy", (object)g.InviteSentBy ?? DBNull.Value, DbType.String),
                 P("@DismissedUtc", (object)g.DismissedUtc ?? DBNull.Value, DbType.DateTime2),
                 P("@DismissedBy", (object)g.DismissedBy ?? DBNull.Value, DbType.String),
+                P("@ExcludeFromInvite", g.ExcludeFromInvite, DbType.Boolean),
                 P("@Notes", (object)g.Notes ?? DBNull.Value, DbType.String)
             };
             if (includeId)

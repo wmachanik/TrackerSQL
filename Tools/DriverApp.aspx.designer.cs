@@ -18,6 +18,8 @@ namespace TrackerSQL.Tools
 
         protected global::System.Web.UI.WebControls.CheckBox chkSendConfirmation;
 
+        protected global::System.Web.UI.WebControls.CheckBox chkAutoInviteLover;
+
         protected global::System.Web.UI.WebControls.TextBox txtTerms;
 
         protected global::System.Web.UI.WebControls.TextBox txtTermsUrl;

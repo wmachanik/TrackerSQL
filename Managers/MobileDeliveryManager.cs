@@ -832,9 +832,10 @@ namespace TrackerSQL.Managers
                     status = StatusAlreadyDone;
                     message = "The order was already marked done in Tracker.";
                 }
-                else if (TryCompleteOrder(order, proof.DeliveredAt, !sendConfirmation, out message))
+                else if (TryCompleteOrder(order, proof.DeliveredAt, !sendConfirmation, out message, out bool offerInvite))
                 {
                     status = StatusCompleted;
+                    message = ApplyDriverLoverInvite(message, offerInvite, settings.AutoInviteQuaffeeLover, order.ContactID, proof.UserName);
                 }
 
                 if (sendConfirmation && status != StatusCompleteFailed && !proof.PodSentAt.HasValue)
@@ -958,8 +959,10 @@ namespace TrackerSQL.Managers
         }
 
         /// <summary>Runs the web Delivery Sheet "Done" steps: temp order from the order, then Order Done (optionally with the delivered email).</summary>
-        private static bool TryCompleteOrder(MobileApiRepository.OrderBrief order, DateTime deliveredAt, bool sendDeliveredEmail, out string message)
+        private static bool TryCompleteOrder(MobileApiRepository.OrderBrief order, DateTime deliveredAt, bool sendDeliveredEmail,
+            out string message, out bool offerQuaffeeLoversInvite)
         {
+            offerQuaffeeLoversInvite = false;
             try
             {
                 if (!new OrderManager().CompleteOrderDeliveryByOrderId(order.OrderID))
@@ -979,6 +982,7 @@ namespace TrackerSQL.Managers
                 }
 
                 message = done.Message;
+                offerQuaffeeLoversInvite = done.OfferQuaffeeLoversInvite;
                 return true;
             }
             catch (Exception ex)
@@ -989,6 +993,42 @@ namespace TrackerSQL.Managers
                 message = "Delivery saved, but Order Done failed: " + ex.Message;
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Order Done has just qualified this contact. When the Driver App setting is on, send the same welcome
+        /// the office would send from the Order Done prompt. When it is off, leave them on the invite list.
+        /// </summary>
+        private static string ApplyDriverLoverInvite(string message, bool offerInvite, bool autoSend, int contactId, string userName)
+        {
+            if (!offerInvite)
+                return message;
+
+            string extra;
+            if (!autoSend || contactId <= 0)
+                extra = MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteDeferred);
+            else
+            {
+                try
+                {
+                    QuaffeeLoversProcessResult invite = new QuaffeeLoversMembershipManager()
+                        .TryInviteIfEligible(contactId, userName);
+                    extra = invite.Succeeded
+                        ? MessageProvider.Format(MessageKeys.QuaffeeLovers.DriverInviteSent, invite.Message)
+                        : MessageProvider.Format(MessageKeys.QuaffeeLovers.DriverInviteNotSent, invite.Message);
+                    AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                        "Quaffee Lovers after driver delivery contact " + contactId + ": " + extra, userName);
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                        "Quaffee Lovers invite after driver delivery failed for contact " + contactId + ": " + ex.Message,
+                        userName);
+                    extra = MessageProvider.Format(MessageKeys.QuaffeeLovers.DriverInviteNotSent, ex.Message);
+                }
+            }
+
+            return string.IsNullOrWhiteSpace(message) ? extra : message + " " + extra;
         }
 
         public List<MobileProofView> ListProofs(DateTime? date, int? orderId)

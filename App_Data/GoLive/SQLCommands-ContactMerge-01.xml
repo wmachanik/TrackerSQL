@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- Emails retired by Merge Contacts. A later order with one of these addresses uses the contact that was kept. -->
+  <command type="create">
+    <![CDATA[
+      IF OBJECT_ID(N'dbo.ContactMergeAliasTbl', N'U') IS NULL
+      BEGIN
+          CREATE TABLE dbo.ContactMergeAliasTbl (
+              AliasID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ContactMergeAliasTbl PRIMARY KEY,
+              KeptContactID INT NOT NULL,
+              RetiredContactID INT NOT NULL,
+              EmailAddress NVARCHAR(256) NULL,
+              MergedUtc DATETIME2 NOT NULL CONSTRAINT DF_ContactMergeAliasTbl_MergedUtc DEFAULT (SYSUTCDATETIME()),
+              MergedBy NVARCHAR(128) NULL
+          );
+      END
+    ]]>
+  </command>
+  <command type="create">
+    <![CDATA[
+      IF OBJECT_ID(N'dbo.ContactMergeAliasTbl', N'U') IS NOT NULL
+         AND NOT EXISTS (
+              SELECT 1 FROM sys.indexes
+              WHERE name = N'IX_ContactMergeAliasTbl_Email'
+                AND object_id = OBJECT_ID(N'dbo.ContactMergeAliasTbl'))
+      BEGIN
+          CREATE INDEX IX_ContactMergeAliasTbl_Email
+              ON dbo.ContactMergeAliasTbl (EmailAddress, AliasID);
+      END
+    ]]>
+  </command>
+</root>

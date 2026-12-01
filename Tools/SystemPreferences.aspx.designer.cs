@@ -30,6 +30,9 @@ namespace TrackerSQL.Tools
         protected global::System.Web.UI.WebControls.TextBox txtCheckupForceDelayCount;
         protected global::System.Web.UI.WebControls.TextBox txtCheckupEscalationStepDays;
         protected global::System.Web.UI.WebControls.TextBox txtCheckupWindowDays;
+        protected global::System.Web.UI.WebControls.TextBox txtPrepCutoffHour;
+        protected global::System.Web.UI.WebControls.Button btnSavePrepCutoff;
+        protected global::System.Web.UI.WebControls.Literal litPrepCutoffStatus;
         protected global::System.Web.UI.WebControls.Button btnSaveCheckupSettings;
         protected global::System.Web.UI.WebControls.Literal litCheckupSettingsStatus;
         protected global::System.Web.UI.WebControls.View viewWoo;

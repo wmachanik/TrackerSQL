@@ -1,4 +1,4 @@
-﻿/* Rev: 20261117-12
+﻿/* Rev: 20261130-4
     Font sizes: use body (1em) everywhere. Keep overrides only for headings,
     intentional small text (.page-tone-subtitle), tight columns, iOS 16px inputs,
     and font-size:0 / inherit technique rules.
@@ -713,15 +713,16 @@ table.TblCoffee thead th,
 table.TblCoffee thead td,
 table.TblCoffee tfoot th,
 table.TblCoffee tfoot td {
-    border: 1px solid #523A0B;
+    border: none;
     background: #EBE5D9;
+    font-weight: bold;
     display: table-cell;
 }
 
 table.TblCoffee th {
     font-weight: bold;
     line-height: normal;
-    border: 1px solid #523A0B;
+    border: none;
     padding: 0.25em 0.5em;
     text-align: left;
 }
@@ -3863,7 +3864,7 @@ input[type="image"],
     }
 
 .button-toolbar-rounded {
-    text-align: center;
+    text-align: left;
     padding: 8px 12px;
     border-radius: 4px;
     background-color: var(--light-green);
@@ -12111,9 +12112,42 @@ textarea.driver-app-terms { font-family: inherit; font-size: inherit; line-heigh
 .driver-app-related li { margin-bottom: 0.6em; }
 .driver-app-related .driver-app-help { display: block; }
 .status-badge.dlv-await-count { background: #c0392b; border-color: #a93226; color: #fff; }
-.driver-app-install-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1em; }
-.driver-app-install-card { padding: 0.8em 1em; border: 1px solid #d8d2c2; border-radius: 6px; background: #fffdf8; }
+.driver-app-page { max-width: 100%; overflow-wrap: break-word; }
+.driver-app-install-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1em; }
+.driver-app-install-card { padding: 0.8em 1em; border: 1px solid #d8d2c2; border-radius: 6px; background: #fffdf8; min-width: 0; }
 .driver-app-install-card h4 { margin: 0 0 0.6em; font-size: 1.05em; color: #3f6b4f; }
+.driver-app-page .page-tone-header > div { min-width: 0; }
+.driver-app-form label { white-space: normal; }
+
+@media (max-width: 800px) {
+    .driver-app-page { overflow-x: hidden; }
+    table.driver-app-form.sys-prefs-form-table,
+    table.driver-app-form.sys-prefs-form-table tbody,
+    table.driver-app-form.sys-prefs-form-table tr,
+    table.driver-app-form.sys-prefs-form-table td {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        white-space: normal !important;
+    }
+    table.driver-app-form.sys-prefs-form-table { table-layout: auto !important; }
+    table.driver-app-form .sys-prefs-label {
+        width: auto !important;
+        padding-right: 0 !important;
+    }
+    .driver-app-form input.sys-prefs-input,
+    .driver-app-form textarea,
+    .driver-app-form input.driver-app-short {
+        width: 100% !important;
+        max-width: 100% !important;
+        font-size: 16px !important;
+        box-sizing: border-box !important;
+    }
+    .driver-app-save { flex-wrap: wrap; align-items: flex-start; }
+    .driver-app-page ol,
+    .driver-app-page ul { padding-left: 1.2em; }
+}
 
 /* Delivery Sheet: driver delivered from the app but the order is not done (links to Deliveries Waiting for Order Done) */
 a.dlv-await-flag {

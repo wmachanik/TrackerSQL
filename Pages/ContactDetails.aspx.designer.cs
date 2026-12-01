@@ -629,6 +629,10 @@ namespace TrackerSQL.Pages
 
         protected global::System.Web.UI.WebControls.Label lblWooShopRole;
 
+        protected global::System.Web.UI.HtmlControls.HtmlTableRow trQuaffeeExclude;
+
+        protected global::System.Web.UI.WebControls.CheckBox chkQuaffeeExcludeFromInvite;
+
         protected global::System.Web.UI.HtmlControls.HtmlTableRow trQuaffeeLoversStatus;
 
         protected global::System.Web.UI.WebControls.Label lblQuaffeeLoversDetail;
@@ -686,6 +690,12 @@ namespace TrackerSQL.Pages
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Literal litDuplicatePrompt;
+
+        protected global::System.Web.UI.WebControls.Panel pnlDuplicateYes;
+
+        protected global::System.Web.UI.WebControls.Literal litDuplicateYes;
+
+        protected global::System.Web.UI.WebControls.TextBox txtDuplicateYes;
 
         /// <summary>
         /// btnDuplicateAddAnyway control.

@@ -157,7 +157,8 @@ namespace TrackerSQL.Managers
             {
                 RunDoneOnDelivery = ConfigHelper.GetBool("MobileApi.AutoCompleteDeliveries", false),
                 SendDeliveryConfirmation = false,
-                AllowNotesToOffice = true
+                AllowNotesToOffice = true,
+                AutoInviteQuaffeeLover = SystemConstants.DriverAppConstants.AutoInviteQuaffeeLoverDefault
             };
         }
     }

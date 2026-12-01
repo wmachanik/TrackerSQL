@@ -98,6 +98,7 @@ namespace TrackerSQL.Managers
                 }
             }
             status.AlreadyMemberOnWoo = grant != null && grant.AlreadyMemberOnWoo;
+            status.ExcludeFromInvite = grant != null && grant.ExcludeFromInvite;
             status.QuaffeeLoversMember = IsRecordedMember(grant);
             status.ShopRole = ShopRoleForDisplay(grant, status.QuaffeeLoversMember, status.TargetRole);
 
@@ -143,7 +144,8 @@ namespace TrackerSQL.Managers
         /// <summary>
         /// After an order is marked Done. Counts completed Woo-linked orders, records eligibility,
         /// and sets OfferInvite so Order Done can prompt staff. Does not send the welcome email.
-        /// Driver auto-complete still records eligibility for the invite list.
+        /// A driver delivery that runs Order Done records the same eligibility. System → Driver App
+        /// sends the welcome when auto-invite is on.
         /// </summary>
         public QuaffeeLoversProcessResult TryAfterOrderDone(int contactId, string userName)
         {
@@ -173,6 +175,21 @@ namespace TrackerSQL.Managers
                 return result;
             }
 
+            if (existing != null && existing.ExcludeFromInvite)
+            {
+                existing.WooOrderCount = count;
+                _grants.Save(existing);
+                RefreshWooContactInfo(contactId, wooCustomerId, email, count, existing);
+                result.AlreadyRecorded = true;
+                result.Message = MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteExcluded);
+                AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Quaffee Lovers after Order Done contact {0}: completed={1}, threshold={2}, excluded=True",
+                        contactId, count, threshold),
+                    userName);
+                return result;
+            }
+
             if (existing != null && existing.DismissedUtc.HasValue)
             {
                 existing.WooOrderCount = count;
@@ -199,6 +216,18 @@ namespace TrackerSQL.Managers
                 result.AlreadyRecorded = true;
                 result.Succeeded = true;
                 result.Message = "Welcome email already sent.";
+                return result;
+            }
+
+            // Email test mode records the copy without WelcomeEmailSentUtc, so the next Order Done
+            // would offer again. Keep that note and do not send another test copy.
+            if (TestModeInviteAlreadyRecorded(existing))
+            {
+                existing.WooOrderCount = count;
+                _grants.Save(existing);
+                result.AlreadyRecorded = true;
+                result.Succeeded = true;
+                result.Message = existing.Notes;
                 return result;
             }
 
@@ -295,6 +324,34 @@ namespace TrackerSQL.Managers
                 result.Message = "On shop as \"" + customer.RolesDisplay + "\" — not \"" + targetRole + "\" yet. "
                     + "You can still use Invite selected to grant the role.";
             return result;
+        }
+
+        /// <summary>
+        /// Contact Details checkbox. When on, Order Done and the invite list do not send the welcome
+        /// or grant the shop member role. Force Member on Contact Details still can.
+        /// </summary>
+        public string SetExcludeFromInvite(int contactId, bool exclude, string userName)
+        {
+            if (contactId <= 0 || contactId == (int)SystemConstants.CustomerConstants.SundryCustomerID)
+                return "Not a regular contact.";
+
+            EnsureReady();
+            var grant = _grants.GetByContactId(contactId) ?? new QuaffeeLoversGrant
+            {
+                ContactID = contactId,
+                RecordedBy = userName
+            };
+            grant.ExcludeFromInvite = exclude;
+            grant.WooOrderCount = CountWooOrders(contactId);
+            if (string.IsNullOrEmpty(grant.RecordedBy))
+                grant.RecordedBy = userName;
+            _grants.Save(grant);
+            AppLogger.WriteLog(SystemConstants.LogTypes.Woo,
+                "Quaffee Lovers exclude-from-invite " + (exclude ? "on" : "off") + " for contact " + contactId,
+                userName);
+            return MessageProvider.Get(exclude
+                ? MessageKeys.QuaffeeLovers.InviteExcludedOn
+                : MessageKeys.QuaffeeLovers.InviteExcludedOff);
         }
 
         /// <summary>Contact Details — invite when at threshold; always asks via UI confirm before this runs.</summary>
@@ -441,8 +498,21 @@ namespace TrackerSQL.Managers
             return result;
         }
 
-        public QuaffeeLoversProcessResult InviteContact(int contactId, string userName) =>
-            TryWelcomeContact(contactId, userName);
+        public QuaffeeLoversProcessResult InviteContact(int contactId, string userName)
+        {
+            EnsureReady();
+            var existing = _grants.GetByContactId(contactId);
+            if (existing != null && existing.ExcludeFromInvite)
+            {
+                return new QuaffeeLoversProcessResult
+                {
+                    AlreadyRecorded = true,
+                    Message = MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteExcluded)
+                };
+            }
+
+            return TryWelcomeContact(contactId, userName);
+        }
 
         public void DismissContact(int contactId, string userName, string notes = null)
         {
@@ -482,6 +552,14 @@ namespace TrackerSQL.Managers
 
             string role = GetTargetRole();
             var existing = _grants.GetByContactId(contactId);
+            if (existing != null && existing.ExcludeFromInvite && !manualInvite)
+            {
+                result.AlreadyRecorded = true;
+                result.Message = MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteExcluded);
+                RefreshWooContactInfo(contactId, wooCustomerId, matchEmail, count, existing);
+                return result;
+            }
+
             if (existing != null && existing.DismissedUtc.HasValue && !manualInvite)
             {
                 result.AlreadyRecorded = true;
@@ -694,6 +772,16 @@ namespace TrackerSQL.Managers
         /// Tracker membership starts only after the welcome email is sent, and only if the shop
         /// member role is also in place. Eligibility or a shop role without the welcome is not membership.
         /// </summary>
+        private static bool TestModeInviteAlreadyRecorded(QuaffeeLoversGrant existing)
+        {
+            if (existing == null || existing.WelcomeEmailSentUtc.HasValue || string.IsNullOrWhiteSpace(existing.Notes))
+                return false;
+            string template = MessageProvider.Get(MessageKeys.QuaffeeLovers.InviteTestMode) ?? string.Empty;
+            int token = template.IndexOf("{0}", StringComparison.Ordinal);
+            string prefix = token > 0 ? template.Substring(0, token) : template;
+            return prefix.Length > 0 && existing.Notes.StartsWith(prefix, StringComparison.Ordinal);
+        }
+
         private static bool IsRecordedMember(QuaffeeLoversGrant grant)
         {
             return grant != null
@@ -738,6 +826,8 @@ namespace TrackerSQL.Managers
                 return string.Empty;
             if (s.QuaffeeLoversMember)
                 return "Member";
+            if (s.ExcludeFromInvite)
+                return "Not Invited";
             if (s.WelcomeEmailSentUtc.HasValue && s.HasWooCustomer != false)
                 return "Welcome sent";
             if (s.HasWooCustomer == false)
@@ -754,6 +844,8 @@ namespace TrackerSQL.Managers
                 return string.Empty;
             lines.Add(s.ImportedOrderCount + " Woo-imported order(s); "
                 + s.WooOrderCount + " completed; threshold " + s.OrderThreshold + ".");
+            if (s.ExcludeFromInvite)
+                lines.Add("Do Not Invite As Member is on. Order Done will not send the welcome or grant the shop role. Force Member on this page still can.");
             if (!string.IsNullOrWhiteSpace(s.Email))
                 lines.Add("Match email: " + s.Email);
             if (s.HasWooCustomer == true)
@@ -783,7 +875,7 @@ namespace TrackerSQL.Managers
                 if (s.WelcomeEmailSentUtc.HasValue)
                     lines.Add("Welcome email was sent " + s.WelcomeEmailSentUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
                         + " but they are not a member on the shop yet.");
-                if (s.ThresholdMet && s.FeatureEnabled)
+                if (s.ThresholdMet && s.FeatureEnabled && !s.ExcludeFromInvite)
                     lines.Add("Eligible — invite after Order Done, or use Check Woo, Invite member, or Force member.");
             }
             return string.Join(Environment.NewLine, lines);

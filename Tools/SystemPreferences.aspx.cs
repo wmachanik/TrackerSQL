@@ -45,6 +45,7 @@ namespace TrackerSQL.Tools
                 ShowSection(section);
                 dvSystemData.DataBind();
                 BindCheckupSettingsFields();
+                BindPrepCutoffField();
                 RefreshWooHome();
                 if (startWizard && section == 1 && !_wooManager.GetPreferencesHeader().WooCommerceEnabled)
                     StartWizardAtStep(0, announceResume: false);
@@ -1041,6 +1042,39 @@ namespace TrackerSQL.Tools
 
             litCheckupSettingsStatus.Text = "<p class=\"status-message status-info\">Checkup settings saved.</p>";
             BindCheckupSettingsFields();
+        }
+
+        private void BindPrepCutoffField()
+        {
+            txtPrepCutoffHour.Text = AreaPrepSlot.CutoffHour.ToString();
+        }
+
+        protected void btnSavePrepCutoff_Click(object sender, EventArgs e)
+        {
+            if (!TryParsePositiveInt(txtPrepCutoffHour.Text, 0, 23, out int hour, out string err))
+            {
+                litPrepCutoffStatus.Text = "<p class=\"status-message status-error\">" + HttpUtility.HtmlEncode(err) + "</p>";
+                return;
+            }
+
+            try
+            {
+                var config = System.Web.Configuration.WebConfigurationManager.OpenWebConfiguration(Request.ApplicationPath ?? "/");
+                var appSettings = config.AppSettings.Settings;
+                if (appSettings[AreaPrepSlot.AppSettingKey] == null)
+                    appSettings.Add(AreaPrepSlot.AppSettingKey, hour.ToString());
+                else
+                    appSettings[AreaPrepSlot.AppSettingKey].Value = hour.ToString();
+                config.Save(System.Configuration.ConfigurationSaveMode.Modified);
+                System.Configuration.ConfigurationManager.RefreshSection("appSettings");
+                litPrepCutoffStatus.Text = "<p class=\"status-message status-info\">Prep day cutoff saved.</p>";
+            }
+            catch (Exception ex)
+            {
+                litPrepCutoffStatus.Text = "<p class=\"status-message status-error\">" + HttpUtility.HtmlEncode(ex.Message) + "</p>";
+            }
+
+            BindPrepCutoffField();
         }
 
         private static bool TryParsePositiveInt(string text, int min, int max, out int value, out string error)

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TrackerSQL.Classes;
 
 namespace TrackerSQL.Models
 {
@@ -397,6 +398,11 @@ namespace TrackerSQL.Models
     {
         /// <summary>A synced "Delivered" runs the same Order Done steps as the web Done button.</summary>
         public bool RunDoneOnDelivery { get; set; }
+        /// <summary>
+        /// After that Order Done, send the Quaffee Lovers welcome when the contact has just qualified.
+        /// On unless the office switches it off.
+        /// </summary>
+        public bool AutoInviteQuaffeeLover { get; set; } = SystemConstants.DriverAppConstants.AutoInviteQuaffeeLoverDefault;
         /// <summary>Email the client a delivery confirmation with who received it and the signature attached.</summary>
         public bool SendDeliveryConfirmation { get; set; }
         /// <summary>Drivers may email their delivery note to the office.</summary>

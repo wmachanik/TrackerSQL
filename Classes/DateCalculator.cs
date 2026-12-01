@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TrackerSQL.Repositories;
 using TrackerSQL.Models;
 
@@ -48,6 +49,56 @@ namespace TrackerSQL.Classes
             }
             return false;
         }
+        /// <summary>
+        /// Delivery closest to <paramref name="targetDate"/> on this area's delivery days.
+        /// A date in the previous month is used only when the week of the target has no delivery day
+        /// that still falls in the target month (so the 1st stays on 1–3 December, not 30 November).
+        /// </summary>
+        public PrepDeliveryPair AlignMonthlyDeliveryToArea(List<PrepRule> rules, DateTime targetDate)
+        {
+            targetDate = targetDate.Date;
+            DateTime today = TimeZoneUtils.Now().Date;
+            if (rules == null || rules.Count == 0)
+                return new PrepDeliveryPair(CalculatePrepDateFromDelivery(targetDate < today ? today : targetDate), targetDate < today ? today : targetDate);
+
+            var options = new List<PrepDeliveryPair>();
+            for (int offset = -7; offset <= 7; offset++)
+            {
+                DateTime delivery = targetDate.AddDays(offset).Date;
+                if (delivery < today)
+                    continue;
+                foreach (PrepRule rule in rules)
+                {
+                    if (rule == null)
+                        continue;
+                    int delay = rule.DeliveryDelayDays < 0 ? 0 : rule.DeliveryDelayDays;
+                    DateTime prep = delivery.AddDays(-delay).Date;
+                    if ((int)prep.DayOfWeek != rule.PrepDayOfWeekID)
+                        continue;
+                    options.Add(new PrepDeliveryPair(prep, delivery));
+                }
+            }
+
+            if (options.Count == 0)
+                return new PrepDeliveryPair(CalculatePrepDateFromDelivery(targetDate < today ? today : targetDate), targetDate < today ? today : targetDate);
+
+            DateTime weekStart = StartOfWeek(targetDate, DayOfWeek.Monday);
+            DateTime weekEnd = weekStart.AddDays(6);
+            List<PrepDeliveryPair> inTargetMonthThisWeek = options
+                .Where(o => o.DeliveryDate.Year == targetDate.Year
+                    && o.DeliveryDate.Month == targetDate.Month
+                    && o.DeliveryDate >= weekStart
+                    && o.DeliveryDate <= weekEnd)
+                .ToList();
+
+            List<PrepDeliveryPair> pool = inTargetMonthThisWeek.Count > 0 ? inTargetMonthThisWeek : options;
+            PrepDeliveryPair best = pool
+                .OrderBy(o => Math.Abs((o.DeliveryDate - targetDate).TotalDays))
+                .ThenBy(o => o.DeliveryDate)
+                .First();
+            return best;
+        }
+
         public PrepDeliveryPair CalculateOptimalMonthlyDeliveryDates(long customerId, int targetDayOfMonth, DateTime lastOrderDate)
         {
             try

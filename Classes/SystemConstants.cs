@@ -123,10 +123,10 @@ namespace TrackerSQL.Classes
             public const string ParcelDispatchIDStr = "Prgo";
 
             /// <summary>
-            /// After this hour, next-prep calculation anchors on tomorrow
-            /// (same rule as TrackerTools.SetNextPreparationDateByArea).
+            /// Before this hour on a prep day, an order still uses that prep day.
+            /// From this hour onward, the next prep day is used. Overridden by appSetting PrepDateRolloverHour.
             /// </summary>
-            public const int PrepDateRolloverHour = 14;
+            public const int PrepDateRolloverHour = 12;
 
             /// <summary>
             /// AreaPrepDaysTbl.PrepDayOfWeekID is 1=Sunday … 7=Saturday (index 0 unused).
@@ -310,6 +310,34 @@ namespace TrackerSQL.Classes
             public const int DefaultMinimumMonthlyRecurringDays = 20;
         }
 
+        /// <summary>Creating a contact that matches an existing email, mobile, or company name.</summary>
+        public static class ContactDuplicateConstants
+        {
+            public const string ConfirmWord = "YES";
+            public const int MinCellDigits = 9;
+        }
+
+        /// <summary>System Tools → Merge Contacts. History rows are re-pointed; prediction and shop membership stay put.</summary>
+        public static class ContactMergeConstants
+        {
+            public const string OrdersTable = "OrdersTbl";
+            public const string ItemUsageTable = "ContactsItemUsageTbl";
+            public const string ServiceUsageTable = "ContactsItemSvcSummaryTbl";
+            public const string RecurringOrdersTable = "RecurringOrdersTbl";
+            public const int MaxSearchRows = 30;
+            public const string AliasTable = "ContactMergeAliasTbl";
+            public const string FieldAltEmail = "AltEmail";
+            public const string FieldPostal = "Postal";
+            public const string FieldPhone = "Phone";
+            public const string FieldMobile = "Mobile";
+            public const string FieldAddress = "Address";
+            public const string ChoiceAddAlt = "add";
+            public const string ChoiceKeepAlt = "keep-alt";
+            public const string ChoiceRemember = "remember";
+            public const string ChoiceKeepField = "keep";
+            public const string ChoiceTakeField = "take";
+        }
+
         /// <summary>Contact Details history tabs (recurring orders / repairs).</summary>
         public static class ContactHistoryConstants
         {
@@ -325,6 +353,17 @@ namespace TrackerSQL.Classes
             public const string ImminentWindowDaysSettingKey = "HolidayClosureImminentDays";
             // Fallback default if setting missing or invalid
             public const int DefaultImminentWindowDays = 4;
+        }
+
+        /// <summary>System → Driver App (MobileApiSettingsTbl).</summary>
+        public static class DriverAppConstants
+        {
+            /// <summary>
+            /// When a driver delivery runs Order Done and the contact has just qualified,
+            /// send the Quaffee Lovers welcome. On unless the office switches it off.
+            /// SQLCommands-DriverGps-19.xml uses the same default (1).
+            /// </summary>
+            public const bool AutoInviteQuaffeeLoverDefault = true;
         }
 
         public static class WooCommerceConstants

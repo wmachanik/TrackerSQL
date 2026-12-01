@@ -263,6 +263,7 @@ namespace TrackerSQL.Classes
             public const string BodyFinalWarning = "CoffeeCheckup.BodyFinalWarning";
             public const string BodyLastRecurringOrder = "CoffeeCheckup.BodyLastRecurringOrder";
             public const string FooterOrderAdded = "CoffeeCheckup.FooterOrderAdded";
+            public const string OrderNoteWithItems = "CoffeeCheckup.OrderNoteWithItems";
             public const string FooterOrderLink = "CoffeeCheckup.FooterOrderLink";
             public const string FooterDisableLink = "CoffeeCheckup.FooterDisableLink";
             public const string ErrorRecurringDateFailure = "CoffeeCheckup.ErrorRecurringDateFailure";
@@ -616,6 +617,8 @@ namespace TrackerSQL.Classes
             public const string ImportDatesAreaCalendar = "WooCommerce.ImportDatesAreaCalendar";
             public const string ImportDatesNoAreaCalendar = "WooCommerce.ImportDatesNoAreaCalendar";
             public const string ImportDatesPromise = "WooCommerce.ImportDatesPromise";
+            public const string ImportDatesPromiseNotAreaDay = "WooCommerce.ImportDatesPromiseNotAreaDay";
+            public const string ImportDatesPrepSlot = "WooCommerce.ImportDatesPrepSlot";
             public const string ImportDatesNoPromise = "WooCommerce.ImportDatesNoPromise";
             public const string ImportDatesChosenPromise = "WooCommerce.ImportDatesChosenPromise";
             public const string ImportDatesChosenCalendar = "WooCommerce.ImportDatesChosenCalendar";
@@ -642,6 +645,61 @@ namespace TrackerSQL.Classes
             public const string InviteTestMode = "QuaffeeLovers.InviteTestMode";
             public const string InviteWelcomeFailed = "QuaffeeLovers.InviteWelcomeFailed";
             public const string InviteRoleFailedAfterWelcome = "QuaffeeLovers.InviteRoleFailedAfterWelcome";
+            public const string DriverInviteSent = "QuaffeeLovers.DriverInviteSent";
+            public const string DriverInviteNotSent = "QuaffeeLovers.DriverInviteNotSent";
+            public const string InviteExcluded = "QuaffeeLovers.InviteExcluded";
+            public const string InviteExcludedOn = "QuaffeeLovers.InviteExcludedOn";
+            public const string InviteExcludedOff = "QuaffeeLovers.InviteExcludedOff";
+        }
+
+        public static class ContactDuplicate
+        {
+            public const string Title = "ContactDuplicate.Title";
+            public const string CompanyExists = "ContactDuplicate.CompanyExists";
+            public const string EmailUsed = "ContactDuplicate.EmailUsed";
+            public const string CellUsed = "ContactDuplicate.CellUsed";
+            public const string AlsoEmail = "ContactDuplicate.AlsoEmail";
+            public const string AlsoCell = "ContactDuplicate.AlsoCell";
+            public const string TypeYes = "ContactDuplicate.TypeYes";
+            public const string Choices = "ContactDuplicate.Choices";
+            public const string YesRequired = "ContactDuplicate.YesRequired";
+            public const string Ignored = "ContactDuplicate.Ignored";
+            public const string Create = "ContactDuplicate.Create";
+            public const string Merge = "ContactDuplicate.Merge";
+            public const string Ignore = "ContactDuplicate.Ignore";
+            public const string WooImportBlocked = "ContactDuplicate.WooImportBlocked";
+            public const string WooMerged = "ContactDuplicate.WooMerged";
+        }
+
+        public static class ContactMerge
+        {
+            public const string SameCompany = "ContactMerge.SameCompany";
+            public const string SameEmail = "ContactMerge.SameEmail";
+            public const string EmailIsAlt = "ContactMerge.EmailIsAlt";
+            public const string EmailsDiffer = "ContactMerge.EmailsDiffer";
+            public const string SamePhone = "ContactMerge.SamePhone";
+            public const string SamePerson = "ContactMerge.SamePerson";
+            public const string SamePostal = "ContactMerge.SamePostal";
+            public const string LittleInCommon = "ContactMerge.LittleInCommon";
+            public const string KeptIsDisabled = "ContactMerge.KeptIsDisabled";
+            public const string Merged = "ContactMerge.Merged";
+            public const string SameId = "ContactMerge.SameId";
+            public const string NotFound = "ContactMerge.NotFound";
+            public const string Sundry = "ContactMerge.Sundry";
+            public const string NeedCompare = "ContactMerge.NeedCompare";
+            public const string NoteOnDisabled = "ContactMerge.NoteOnDisabled";
+            public const string NoteOnKept = "ContactMerge.NoteOnKept";
+            public const string SearchEmpty = "ContactMerge.SearchEmpty";
+            public const string NoMatches = "ContactMerge.NoMatches";
+            public const string NeedSecond = "ContactMerge.NeedSecond";
+            public const string SuggestedKeep = "ContactMerge.SuggestedKeep";
+            public const string NoLatestOrder = "ContactMerge.NoLatestOrder";
+            public const string ChoiceAddAlt = "ContactMerge.ChoiceAddAlt";
+            public const string ChoiceKeepAlt = "ContactMerge.ChoiceKeepAlt";
+            public const string ChoiceNoAltYet = "ContactMerge.ChoiceNoAltYet";
+            public const string ChoiceRemember = "ContactMerge.ChoiceRemember";
+            public const string ChoiceKeepValue = "ContactMerge.ChoiceKeepValue";
+            public const string ChoiceUseValue = "ContactMerge.ChoiceUseValue";
         }
     }
 }

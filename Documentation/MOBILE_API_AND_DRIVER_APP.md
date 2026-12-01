@@ -102,7 +102,10 @@ API Tester → **Check API tables**. Idempotent. No existing table is altered.
 3. Server stores the proof and replies at once. If System → Driver App **Run Order Done** is on and nothing is short,
    the proof is stored as `Pending` and `MobileDeliveryCompletionQueue` runs `OrderDoneManager.CompleteOrder` in the
    background (`HostingEnvironment.QueueBackgroundWorkItem`, one proof at a time, as the driver's login), statusKey null
-   when the confirmation email is sent so the client gets one email; the proof then becomes `Completed`,
+   when the confirmation email is sent so the client gets one email. If that Order Done qualifies the contact and
+   **Quaffee Lovers** auto-invite is on (the default), the same step sends the welcome and grants the member role;
+   when it is off they stay on the invite list. A contact with **Do Not Invite As Member** on Contact Details
+   (Settings) is skipped: no welcome and no shop role, including when auto-invite is on. The proof then becomes `Completed`,
    `CompleteFailed` or `AlreadyDone` with the result in `StatusMessage`. Emails (POD, office note) are also sent after
    the reply. Pending proofs left by an app restart are picked up at start-up, on the next sync, or when System →
    Driver App or Waiting for Order Done is opened. `Tools/DeliveriesAwaitingDone.aspx` lists what is not done

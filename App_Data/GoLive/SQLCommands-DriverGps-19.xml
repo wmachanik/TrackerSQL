@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- MobileApiSettingsTbl.AutoInviteQuaffeeLover: driver Order Done sends the Quaffee Lovers welcome. Default on. -->
+  <command type="alter">
+    <![CDATA[
+      IF OBJECT_ID(N'dbo.MobileApiSettingsTbl', N'U') IS NOT NULL
+         AND COL_LENGTH(N'dbo.MobileApiSettingsTbl', N'AutoInviteQuaffeeLover') IS NULL
+      BEGIN
+          ALTER TABLE dbo.MobileApiSettingsTbl
+              ADD AutoInviteQuaffeeLover BIT NOT NULL
+                  CONSTRAINT DF_MobileApiSettings_AutoInviteLover DEFAULT (1);
+      END
+    ]]>
+  </command>
+</root>

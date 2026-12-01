@@ -78,6 +78,57 @@
                     </div>
 
                     <div class="complex-form-section">
+                        <h3>Contacts</h3>
+                        <div class="dashboard-links tools-dashboard">
+                            <div class="dashboard-link tool-tone-disable">
+                                <div class="dashboard-card">
+                                    <div class="tool-card-header">
+                                        <img class="tool-card-icon" src="../images/imgButtons/ContactCardLink.png" alt="" />
+                                        <h4>Find duplicate contacts</h4>
+                                    </div>
+                                    <p>Group contacts that share a company name, email, cell number, or address</p>
+                                    <asp:Button ID="btnFindDuplicateContacts" runat="server" Text="Open"
+                                        PostBackUrl="~/Tools/FindDuplicateContacts.aspx"
+                                        ToolTip="Scan for contacts that look like the same customer" />
+                                </div>
+                            </div>
+                            <div class="dashboard-link tool-tone-disable">
+                                <div class="dashboard-card">
+                                    <div class="tool-card-header">
+                                        <img class="tool-card-icon" src="../images/imgButtons/ContactCardLink.png" alt="" />
+                                        <h4>Merge Contacts</h4>
+                                    </div>
+                                    <p>Search for a duplicate, keep the contact with the latest order, and move the history</p>
+                                    <asp:Button ID="btnMergeContacts" runat="server" Text="Open"
+                                        PostBackUrl="~/Tools/MergeContacts.aspx"
+                                        ToolTip="Compare two contacts, move history onto the one you keep, and disable the duplicate" />
+                                </div>
+                            </div>
+                            <div class="dashboard-link tool-tone-reset">
+                                <div class="dashboard-card">
+                                    <div class="tool-card-header">
+                                        <img class="tool-card-icon" src="../images/imgButtons/ContactCardLink.png" alt="" />
+                                        <h4>Contact postal fill</h4>
+                                    </div>
+                                    <p>Suggest / assign postcodes for contacts missing one</p>
+                                    <asp:Button ID="btnContactPostalFill" runat="server" Text="Open"
+                                        PostBackUrl="~/Tools/ContactPostalFill.aspx" />
+                                </div>
+                            </div>
+                            <div class="dashboard-link tool-tone-sysdata">
+                                <div class="dashboard-card">
+                                    <div class="tool-card-header">
+                                        <img class="tool-card-icon" src="../images/imgButtons/ContactPortalIcon.jpg" alt="" />
+                                        <h4>Contact Portal</h4>
+                                    </div>
+                                    <p>Editable fields and change requests from contacts</p>
+                                    <asp:Button ID="btnContactPortalAdmin" runat="server" Text="Open" PostBackUrl="~/Tools/ContactPortalAdmin.aspx" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="complex-form-section">
                         <h3>Customers &amp; next dates</h3>
                         <div class="dashboard-links tools-dashboard">
                             <div class="dashboard-link tool-tone-reset">
@@ -161,17 +212,6 @@
                                         PostBackUrl="~/Tools/PostalAreaSetup.aspx" />
                                 </div>
                             </div>
-                            <div class="dashboard-link tool-tone-reset">
-                                <div class="dashboard-card">
-                                    <div class="tool-card-header">
-                                        <img class="tool-card-icon" src="../images/imgButtons/ContactCardLink.png" alt="" />
-                                        <h4>Contact postal fill</h4>
-                                    </div>
-                                    <p>Suggest / assign postcodes for contacts missing one</p>
-                                    <asp:Button ID="btnContactPostalFill" runat="server" Text="Open"
-                                        PostBackUrl="~/Tools/ContactPostalFill.aspx" />
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -233,16 +273,6 @@
                                     </div>
                                     <p>Import data from XML</p>
                                     <asp:Button ID="btnXMLTOSQL" runat="server" Text="Open" PostBackUrl="~/Tools/XMLtoSQL.aspx" />
-                                </div>
-                            </div>
-                            <div class="dashboard-link tool-tone-sysdata">
-                                <div class="dashboard-card">
-                                    <div class="tool-card-header">
-                                        <img class="tool-card-icon" src="../images/imgButtons/ContactPortalIcon.jpg" alt="" />
-                                        <h4>Contact Portal</h4>
-                                    </div>
-                                    <p>Editable fields and change requests from contacts</p>
-                                    <asp:Button ID="btnContactPortalAdmin" runat="server" Text="Open" PostBackUrl="~/Tools/ContactPortalAdmin.aspx" />
                                 </div>
                             </div>
                             <div class="dashboard-link tool-tone-sysdata">

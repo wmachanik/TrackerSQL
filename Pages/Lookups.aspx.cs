@@ -2690,7 +2690,29 @@ namespace TrackerSQL.Pages
 
         protected void tbxAreaSearch_TextChanged(object sender, EventArgs e)
         {
+            // The search box also posts when a row button is clicked. Rebinding first
+            // drops that Select, so the delivery days never load.
+            if (AreasGridCausedPostBack())
+                return;
             btnAreaGo_Click(sender, e);
+        }
+
+        private bool AreasGridCausedPostBack()
+        {
+            if (gvAreas == null || Request?.Form == null)
+                return false;
+            string gridId = gvAreas.UniqueID ?? string.Empty;
+            if (gridId.Length == 0)
+                return false;
+            string target = Request.Form["__EVENTTARGET"] ?? string.Empty;
+            if (target.IndexOf(gridId, StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            foreach (string key in Request.Form.Keys)
+            {
+                if (key != null && key.StartsWith(gridId, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
 
         protected void gvPeople_RowUpdating(object sender, GridViewUpdateEventArgs e)
@@ -3063,6 +3085,11 @@ namespace TrackerSQL.Pages
 
         protected void gvAreas_OnRowCommand(object sender, GridViewCommandEventArgs e)
         {
+            if (string.Equals(e.CommandName, "Select", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowAreaDaysForRow(e.CommandArgument);
+                return;
+            }
             if (!e.CommandName.Equals("AddArea"))
                 return;
             try
@@ -3090,8 +3117,29 @@ namespace TrackerSQL.Pages
         protected void gvAreas_OnSelectedIndexChanged(object sender, EventArgs e)
         {
             if (gvAreas.SelectedDataKey == null || gvAreas.SelectedDataKey.Value == null)
+            {
+                ShowAreaDaysForRow(gvAreas.SelectedIndex);
                 return;
+            }
             RememberSelectedArea(Convert.ToInt32(gvAreas.SelectedDataKey.Value), AreaNameFromRow(gvAreas.SelectedRow));
+            gvAreaDays.EditIndex = -1;
+            gvAreaDays.Visible = true;
+            BindAreaDaysGrid();
+        }
+
+        private void ShowAreaDaysForRow(object rowIndexValue)
+        {
+            if (gvAreas.DataKeys == null || !int.TryParse(Convert.ToString(rowIndexValue), out int rowIndex))
+                return;
+            if (rowIndex < 0 || rowIndex >= gvAreas.DataKeys.Count)
+                return;
+            object key = gvAreas.DataKeys[rowIndex].Value;
+            if (key == null)
+                return;
+            GridViewRow row = rowIndex < gvAreas.Rows.Count ? gvAreas.Rows[rowIndex] : null;
+            RememberSelectedArea(Convert.ToInt32(key), AreaNameFromRow(row));
+            gvAreas.SelectedIndex = rowIndex;
+            gvAreaDays.EditIndex = -1;
             gvAreaDays.Visible = true;
             BindAreaDaysGrid();
         }

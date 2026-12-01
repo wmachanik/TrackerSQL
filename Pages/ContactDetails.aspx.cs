@@ -922,6 +922,8 @@ namespace TrackerSQL.Pages
                 btnQuaffeeForceMember.Enabled = editMode;
             if (btnQuaffeeDisableMember != null)
                 btnQuaffeeDisableMember.Enabled = editMode;
+            if (chkQuaffeeExcludeFromInvite != null)
+                chkQuaffeeExcludeFromInvite.Enabled = editMode;
             if (btnVerifyShopLogin != null)
                 btnVerifyShopLogin.Enabled = true;
             btnRecalcAverage.Enabled = editMode;
@@ -1521,6 +1523,16 @@ namespace TrackerSQL.Pages
             try
             {
                 var kind = GetDuplicatePromptKind();
+                if (kind == DuplicatePromptKind.Insert
+                    && !ContactDuplicateChecker.IsConfirmed(txtDuplicateYes != null ? txtDuplicateYes.Text : null))
+                {
+                    SetStatus(MessageProvider.Get(MessageKeys.ContactDuplicate.YesRequired), true);
+                    if (pnlDuplicatePrompt != null)
+                        pnlDuplicatePrompt.Visible = true;
+                    RefreshAfterSave();
+                    return;
+                }
+
                 HideDuplicatePrompt();
 
                 if (kind == DuplicatePromptKind.Rename)
@@ -1624,8 +1636,12 @@ namespace TrackerSQL.Pages
 
         protected void btnDuplicateCancel_Click(object sender, EventArgs e)
         {
+            var kind = GetDuplicatePromptKind();
             HideDuplicatePrompt();
-            SetStatus("Cancelled — no changes were made.", isError: null);
+            if (kind == DuplicatePromptKind.Insert)
+                SetStatus(MessageProvider.Get(MessageKeys.ContactDuplicate.Ignored), isError: null);
+            else
+                SetStatus("Cancelled — no changes were made.", isError: null);
             RefreshAfterSave();
         }
 
@@ -1677,18 +1693,37 @@ namespace TrackerSQL.Pages
             {
                 litDuplicateTitle.Text = kind == DuplicatePromptKind.Rename
                     ? "Duplicate company name"
-                    : "Possible duplicate contact";
+                    : MessageProvider.Get(MessageKeys.ContactDuplicate.Title);
             }
 
+            bool insert = kind == DuplicatePromptKind.Insert;
             if (btnDuplicateAddAnyway != null)
             {
-                btnDuplicateAddAnyway.Text = kind == DuplicatePromptKind.Rename
-                    ? "Save with unique name"
-                    : "Add as new (unique name)";
+                btnDuplicateAddAnyway.Text = insert
+                    ? MessageProvider.Get(MessageKeys.ContactDuplicate.Create)
+                    : "Save with unique name";
+            }
+
+            if (btnDuplicateCancel != null)
+            {
+                btnDuplicateCancel.Text = insert
+                    ? MessageProvider.Get(MessageKeys.ContactDuplicate.Ignore)
+                    : "Cancel";
             }
 
             if (btnDuplicateMerge != null)
-                btnDuplicateMerge.Visible = kind == DuplicatePromptKind.Insert && mergeTargetId > 0;
+            {
+                btnDuplicateMerge.Visible = insert && mergeTargetId > 0;
+                if (insert)
+                    btnDuplicateMerge.Text = MessageProvider.Get(MessageKeys.ContactDuplicate.Merge);
+            }
+
+            if (pnlDuplicateYes != null)
+                pnlDuplicateYes.Visible = insert;
+            if (litDuplicateYes != null)
+                litDuplicateYes.Text = HttpUtility.HtmlEncode(MessageProvider.Get(MessageKeys.ContactDuplicate.TypeYes)) + " ";
+            if (txtDuplicateYes != null && insert)
+                txtDuplicateYes.Text = string.Empty;
 
             if (pnlDuplicatePrompt != null)
                 pnlDuplicatePrompt.Visible = true;
@@ -1699,64 +1734,29 @@ namespace TrackerSQL.Pages
         }
 
         /// <summary>
-        /// Blocks insert when name/email matches unless the user confirmed via Add anyway.
-        /// On allowDuplicates, appends a number so dropdown names stay unique.
+        /// Blocks insert when company, email, or mobile matches unless the user typed YES.
         /// </summary>
         private bool TryConfirmDuplicatesThenInsert(Contact contact, bool allowDuplicates)
         {
             var repo = new ContactsRepository();
             string company = (contact.CompanyName ?? string.Empty).Trim();
-            var nameHits = repo.FindByCompanyNameExact(company);
-            var emailHits = repo.FindByAnyEmailExact(contact.EmailAddress, contact.AltEmailAddress);
 
             if (!allowDuplicates)
             {
-                if (emailHits.Count > 0 || nameHits.Count > 0)
+                ContactDuplicateSet duplicates = new ContactDuplicateChecker().Find(
+                    company, contact.EmailAddress, contact.AltEmailAddress, contact.CellNumber, null);
+                if (duplicates.Any)
                 {
-                    int mergeTargetId = ResolveMergeTargetId(nameHits, emailHits);
+                    int mergeTargetId = duplicates.MergeTarget != null ? duplicates.MergeTarget.ContactID : 0;
                     ShowDuplicatePrompt(
-                        BuildDuplicatePromptHtml(company, nameHits, emailHits, forRename: false, suggestedUniqueName: null),
+                        ContactDuplicateChecker.WarningHtml(duplicates, company),
                         DuplicatePromptKind.Insert,
                         mergeTargetId);
                     return false;
                 }
             }
-            else
-            {
-                string unique = repo.EnsureUniqueCompanyName(company);
-                if (!string.Equals(unique, company, StringComparison.OrdinalIgnoreCase))
-                {
-                    contact.CompanyName = unique;
-                    CompanyNameTextBox.Text = unique;
-                    ViewState["ContactUniqueNameApplied"] = unique;
-                }
-            }
 
             return CompleteContactInsert(contact, repo);
-        }
-
-        private static int ResolveMergeTargetId(List<Contact> nameHits, List<Contact> emailHits)
-        {
-            Contact pick = PreferMergeCandidate(emailHits) ?? PreferMergeCandidate(nameHits);
-            return pick != null ? pick.ContactID : 0;
-        }
-
-        private static Contact PreferMergeCandidate(List<Contact> hits)
-        {
-            if (hits == null || hits.Count == 0)
-                return null;
-
-            Contact enabled = null;
-            foreach (Contact c in hits)
-            {
-                if (c == null || c.ContactID <= 0)
-                    continue;
-                if (c.Enabled != false)
-                    return c;
-                if (enabled == null)
-                    enabled = c;
-            }
-            return enabled;
         }
 
         private static string BuildDuplicatePromptHtml(
@@ -2140,6 +2140,31 @@ namespace TrackerSQL.Pages
             }
         }
 
+        protected void chkQuaffeeExcludeFromInvite_CheckedChanged(object sender, EventArgs e)
+        {
+            try
+            {
+                if (!TryGetContactId(out int contactId))
+                {
+                    NotifyForceAction("Member Invite", "No contact selected.", true);
+                    return;
+                }
+
+                bool exclude = chkQuaffeeExcludeFromInvite != null && chkQuaffeeExcludeFromInvite.Checked;
+                string message = new QuaffeeLoversMembershipManager()
+                    .SetExcludeFromInvite(contactId, exclude, User.Identity.Name);
+                BindSettingsTab(contactId);
+                LogContactAudit(exclude ? "Do Not Invite As Member" : "Allow Member Invite",
+                    message, contactIdOverride: contactId);
+                NotifyForceAction("Member Invite", message, false);
+            }
+            catch (Exception ex)
+            {
+                LogContactAudit("Member Invite failed", ex.Message);
+                NotifyForceAction("Member Invite", "Error: " + ex.Message, true);
+            }
+        }
+
         protected void btnQuaffeeCheckWoo_Click(object sender, EventArgs e)
         {
             RunQuaffeeLoversAction("Check Woo",
@@ -2247,13 +2272,18 @@ namespace TrackerSQL.Pages
                     lblWooShopRole.Text = string.IsNullOrWhiteSpace(loversStatus.ShopRole) ? "—" : loversStatus.ShopRole;
             }
 
+            if (trQuaffeeExclude != null)
+                trQuaffeeExclude.Visible = showLovers;
+            if (chkQuaffeeExcludeFromInvite != null)
+                chkQuaffeeExcludeFromInvite.Checked = loversStatus != null && loversStatus.ExcludeFromInvite;
             if (trQuaffeeLoversStatus != null)
                 trQuaffeeLoversStatus.Visible = showLovers;
             if (btnQuaffeeCheckWoo != null)
                 btnQuaffeeCheckWoo.Visible = showLovers;
             if (btnQuaffeeInviteMember != null)
                 btnQuaffeeInviteMember.Visible = showLovers && loversStatus != null
-                    && loversStatus.ThresholdMet && !loversStatus.WelcomeEmailSentUtc.HasValue;
+                    && loversStatus.ThresholdMet && !loversStatus.WelcomeEmailSentUtc.HasValue
+                    && !loversStatus.ExcludeFromInvite;
             if (btnQuaffeeForceMember != null)
                 btnQuaffeeForceMember.Visible = showLovers && loversStatus != null && !loversStatus.QuaffeeLoversMember;
             if (btnQuaffeeDisableMember != null)
@@ -2275,6 +2305,8 @@ namespace TrackerSQL.Pages
                 lblQuaffeeLoversStatus.ToolTip = loversStatus.StatusTooltip ?? string.Empty;
                 if (loversStatus.QuaffeeLoversMember)
                     lblQuaffeeLoversStatus.CssClass = "status-badge is-done";
+                else if (loversStatus.ExcludeFromInvite)
+                    lblQuaffeeLoversStatus.CssClass = "status-badge is-disabled";
                 else if (loversStatus.ThresholdMet)
                     lblQuaffeeLoversStatus.CssClass = "status-badge is-pending";
                 else if (loversStatus.HasWooCustomer == false)

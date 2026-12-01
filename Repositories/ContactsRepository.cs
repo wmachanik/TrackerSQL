@@ -909,9 +909,71 @@ WHERE ContactID = @ContactID";
             if (string.IsNullOrWhiteSpace(email))
                 return new List<Contact>();
 
+            string trimmed = email.Trim();
+            int keptId = new ContactMergeRepository().FindKeptContactIdByEmail(trimmed);
+            if (keptId > 0)
+            {
+                Contact kept = GetById(keptId);
+                if (kept != null)
+                    return new List<Contact> { kept };
+            }
+
             return SearchContacts(
                 "LTRIM(RTRIM(EmailAddress)) = @Email OR LTRIM(RTRIM(AltEmailAddress)) = @Email",
-                new DBParameter { ParamName = "@Email", DataValue = email.Trim(), DataDbType = DbType.String });
+                new DBParameter { ParamName = "@Email", DataValue = trimmed, DataDbType = DbType.String });
+        }
+
+        /// <summary>
+        /// Contacts whose mobile matches any of the digit keys (spaces and punctuation already removed).
+        /// A key shorter than the minimum is ignored by the caller. Sundry is excluded.
+        /// </summary>
+        public List<Contact> FindByCellDigits(IList<string> digitKeys, int? excludeContactId = null)
+        {
+            var keys = new List<string>();
+            if (digitKeys != null)
+            {
+                foreach (string raw in digitKeys)
+                {
+                    if (string.IsNullOrWhiteSpace(raw))
+                        continue;
+                    if (!keys.Contains(raw))
+                        keys.Add(raw);
+                }
+            }
+
+            if (keys.Count == 0)
+                return new List<Contact>();
+
+            var parameters = new List<DBParameter>();
+            var names = new List<string>();
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string name = "@Cell" + i.ToString();
+                names.Add(name);
+                parameters.Add(new DBParameter { ParamName = name, DataValue = keys[i], DataDbType = DbType.String });
+            }
+
+            string normalized = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(CellNumber, N''), N' ', N''), N'-', N''), N'(', N''), N')', N''), N'+', N''), N'.', N''), N'/', N'')";
+            string where = normalized + " IN (" + string.Join(", ", names) + ") AND ContactID <> @SundryId";
+            parameters.Add(new DBParameter
+            {
+                ParamName = "@SundryId",
+                DataValue = (int)SystemConstants.CustomerConstants.SundryCustomerID,
+                DataDbType = DbType.Int32
+            });
+
+            if (excludeContactId.HasValue && excludeContactId.Value > 0)
+            {
+                where += " AND ContactID <> @ExcludeContactID";
+                parameters.Add(new DBParameter
+                {
+                    ParamName = "@ExcludeContactID",
+                    DataValue = excludeContactId.Value,
+                    DataDbType = DbType.Int32
+                });
+            }
+
+            return SearchContacts(where, parameters);
         }
 
         /// <summary>

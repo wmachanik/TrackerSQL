@@ -31,13 +31,15 @@
                     <div class="filter-section search-controls">
                         <div class="filter-control">
                             <label for="<%=ddlFilterBy.ClientID%>">Filter by:</label>
-                            <asp:DropDownList ID="ddlFilterBy" runat="server" ToolTip="select which item to search form">
+                            <asp:DropDownList ID="ddlFilterBy" runat="server" ToolTip="select which item to search form"
+                                AutoPostBack="true" OnSelectedIndexChanged="ddlFilterBy_SelectedIndexChanged">
                                 <asp:ListItem Value="0" Selected="True" Text="none" />
                                 <asp:ListItem Value="CompanyName" Text="Company Name" />
                                 <asp:ListItem Value="ContactFirstName" Text="First Name" />
                                 <asp:ListItem Value="EmailAddress" Text="Email (main or alt)" />
                                 <asp:ListItem Value="PeopleTbl.Abbreviation" Text="Delivery By" />
                                 <asp:ListItem Value="AreasTbl.AreaName" Text="Area" />
+                                <asp:ListItem Value="ContactTypesTbl.ContactTypeDesc" Text="Contact Type" />
                                 <asp:ListItem Value="EquipTypesTbl.EquipTypeName" Text="Equipment Type" />
                                 <asp:ListItem Value="ContactsTbl.MachineSN" Text="Equipment S/N" />
                                 <asp:ListItem Value="ContactID" Text="Contact ID" />
@@ -47,6 +49,9 @@
                             <asp:TextBox ID="tbxFilterBy" runat="server"
                                 ToolTip="add '%' to beginning to find contains"
                                 OnTextChanged="tbxFilterBy_TextChanged" />
+                            <asp:DropDownList ID="ddlContactTypeFilter" runat="server" Visible="false"
+                                AutoPostBack="true" OnSelectedIndexChanged="ddlContactTypeFilter_SelectedIndexChanged"
+                                ToolTip="Show contacts of this type" />
                         </div>
                         <asp:Button ID="btnGon" Text="Go" runat="server" CssClass="filter-panel-btn"
                             OnClick="btnGon_Click" ToolTip="search for this item" />
@@ -109,6 +114,8 @@
                                 HeaderStyle-CssClass="col-priority-3" ItemStyle-CssClass="col-priority-3" ItemStyle-Font-Size="Smaller" />
                             <asp:BoundField DataField="DeliveryBy" HeaderText="Delivery By" SortExpression="DeliveryBy"
                                 HeaderStyle-CssClass="col-priority-3" ItemStyle-CssClass="col-priority-3" />
+                            <asp:BoundField DataField="ContactType" HeaderText="Contact Type" SortExpression="ContactType" ItemStyle-Font-Size="Smaller"
+                                HeaderStyle-CssClass="col-priority-4" ItemStyle-CssClass="col-priority-4" />
                             <asp:BoundField DataField="EquipTypeName" HeaderText="Equipment" SortExpression="EquipTypeName" ItemStyle-Font-Size="Smaller"
                                 HeaderStyle-CssClass="col-priority-4" ItemStyle-CssClass="col-priority-4" />
                             <asp:BoundField DataField="MachineSN" HeaderText="Equip S/N" SortExpression="MachineSN" ItemStyle-Font-Size="Smaller"
@@ -135,6 +142,8 @@
             <asp:PostBackTrigger ControlID="btnGon" />
             <asp:PostBackTrigger ControlID="btnReset" />
             <asp:AsyncPostBackTrigger ControlID="ddlContactEnabled" EventName="SelectedIndexChanged" />
+            <asp:AsyncPostBackTrigger ControlID="ddlFilterBy" EventName="SelectedIndexChanged" />
+            <asp:AsyncPostBackTrigger ControlID="ddlContactTypeFilter" EventName="SelectedIndexChanged" />
             <asp:PostBackTrigger ControlID="btnBack" />
         </Triggers>
     </asp:UpdatePanel>

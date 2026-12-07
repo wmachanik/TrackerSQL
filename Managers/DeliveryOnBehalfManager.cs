@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using TrackerSQL.Classes;
 using TrackerSQL.Models;
 using TrackerSQL.Repositories;
 
@@ -20,12 +21,32 @@ namespace TrackerSQL.Managers
                 ? " LEFT JOIN dbo.ContactDeliverToAddressTbl dob ON dob.DeliverToAddressID = o.DeliverToAddressID"
                 : string.Empty;
 
-        /// <summary>Order header driver, else the deliver-to address default (when on-behalf is active).</summary>
+        /// <summary>
+        /// Order header driver, else the deliver-to address default (when on-behalf is active).
+        /// When the order is still on Collect (shop) but has a deliver-to with its own driver, use that driver —
+        /// an alternative-address stop is a delivery, not a depot collection.
+        /// </summary>
         public static string EffectiveDeliveredByIdSql(string orderAlias = "o", string deliverToAlias = "dob")
         {
             if (!IsActive)
                 return orderAlias + ".ToBeDeliveredByID";
-            return "COALESCE(NULLIF(" + orderAlias + ".ToBeDeliveredByID, 0), " + deliverToAlias + ".ToBeDeliveredByID)";
+
+            string coalesce = "COALESCE(NULLIF(" + orderAlias + ".ToBeDeliveredByID, 0), " + deliverToAlias + ".ToBeDeliveredByID)";
+            string collectOrder =
+                orderAlias + ".ToBeDeliveredByID = " + SystemConstants.DeliveryConstants.CollectionID;
+            if (PersonsRepository.HasDeliveryTypeColumn())
+            {
+                collectOrder = "(" + collectOrder
+                    + " OR EXISTS (SELECT 1 FROM PeopleTbl _colBy WHERE _colBy.PersonID = " + orderAlias + ".ToBeDeliveredByID"
+                    + " AND _colBy.DeliveryType = '" + DeliveryTypes.Collect + "'))";
+            }
+
+            // Prefer alt-address driver when the order was left on Collect (shop).
+            return "CASE WHEN " + deliverToAlias + ".DeliverToAddressID IS NOT NULL"
+                 + " AND NULLIF(" + deliverToAlias + ".ToBeDeliveredByID, 0) IS NOT NULL"
+                 + " AND " + collectOrder
+                 + " THEN " + deliverToAlias + ".ToBeDeliveredByID"
+                 + " ELSE " + coalesce + " END";
         }
 
         /// <summary>Requires <see cref="JoinClause"/> on the query before this join when <see cref="IsActive"/>.</summary>
@@ -223,8 +244,9 @@ namespace TrackerSQL.Managers
         }
 
         /// <summary>
-        /// When the order uses a deliver-to address with its own driver, set <see cref="OrderHeaderData.ToBeDeliveredBy"/>
-        /// from that row (not the billing contact's preferred delivery person).
+        /// When the order uses a deliver-to address, set <see cref="OrderHeaderData.ToBeDeliveredBy"/> from that row.
+        /// If the alt address has no driver and the order is still on Collect (shop), switch to a real driver —
+        /// delivering to an alternative address is not a depot collection.
         /// </summary>
         public static void ApplyDeliverToDriver(OrderHeaderData header)
         {
@@ -237,7 +259,42 @@ namespace TrackerSQL.Managers
             if (row == null || row.ContactID != header.CustomerID || !row.Enabled)
                 return;
             if (row.ToBeDeliveredByID is int personId && personId > 0)
+            {
                 header.ToBeDeliveredBy = personId;
+                return;
+            }
+
+            if (!IsCollectDeliveryPerson(header.ToBeDeliveredBy))
+                return;
+
+            int? areaId = row.AreaID is int a && a > 0 ? a : (int?)null;
+            int resolved = ResolveNonCollectDriver(areaId);
+            if (resolved > 0)
+                header.ToBeDeliveredBy = resolved;
+        }
+
+        /// <summary>True when the person is Collect (shop), including the hard-coded Collection id.</summary>
+        public static bool IsCollectDeliveryPerson(int? personId)
+        {
+            if (!personId.HasValue || personId.Value <= 0)
+                return false;
+            if (personId.Value == SystemConstants.DeliveryConstants.CollectionID)
+                return true;
+            return new PersonsRepository().GetDeliveryType(personId.Value) == DeliveryTypes.Collect;
+        }
+
+        /// <summary>Area default driver, else system default — never a Collect (shop) person.</summary>
+        public static int ResolveNonCollectDriver(int? areaId)
+        {
+            if (areaId.HasValue && areaId.Value > 0)
+            {
+                int? areaPerson = new WooAreaDeliveryDefaultRepository().GetDefaultPersonForArea(areaId.Value);
+                if (areaPerson.HasValue && areaPerson.Value > 0 && !IsCollectDeliveryPerson(areaPerson))
+                    return areaPerson.Value;
+            }
+
+            int fallback = SystemConstants.DeliveryConstants.DefaultDeliveryPersonID;
+            return !IsCollectDeliveryPerson(fallback) ? fallback : 0;
         }
 
         /// <summary>True when the order UI should offer main vs deliver-to (independent of OrdersTbl column — that is checked on save).</summary>

@@ -272,7 +272,9 @@ namespace TrackerSQL.Managers
                     ? (string.IsNullOrWhiteSpace(walkIn) ? "ZZName" : walkIn)
                     : row.CompanyName;
 
-            bool supplierPickup = MobileApiSettingsManager.IsSupplierPickupContact(row.ContactTypeId);
+            bool hasAltAddress = row.DeliverToAddressId is int deliverToId && deliverToId > 0;
+            // Delivering on a supplier's behalf to their alternative address is a signed delivery, not a pickup.
+            bool supplierPickup = !hasAltAddress && MobileApiSettingsManager.IsSupplierPickupContact(row.ContactTypeId);
 
             return new MobileDeliveryStop
             {
@@ -281,7 +283,7 @@ namespace TrackerSQL.Managers
                 Company = company,
                 DeliverTo = hasDeliverTo ? deliverTo : null,
                 // StopKey must follow the order's DeliverToAddressID even when label/person are blank (SaveOfficeRoute / route plan).
-                DeliverToAddressId = row.DeliverToAddressId is int addr && addr > 0 ? addr : (int?)null,
+                DeliverToAddressId = hasAltAddress ? row.DeliverToAddressId : (int?)null,
                 DeliverToPerson = deliverToPerson,
                 DeliverToAddressKind = hasDeliverTo && !string.IsNullOrWhiteSpace(row.DeliverToAddressKind)
                     ? AlternativeAddressKind.Display(row.DeliverToAddressKind)
@@ -328,10 +330,11 @@ namespace TrackerSQL.Managers
                         Review = (!sundry || hasDeliverTo) && row.GpsStatus == CustomerLocation.StatusReviewRequired
                     }
                     : new MobileStopGps { Kind = "none" },
-                NoGpsLearning = sundry || row.CollectsOrCourier || row.Collection || supplierPickup
+                NoGpsLearning = sundry || row.CollectsOrCourier || (row.Collection && !hasAltAddress) || supplierPickup
                     ? true : (bool?)null,
-                // Supplier pickups use Collected flow even when Delivered By is Collect — not depot client collection.
-                Collection = !supplierPickup && row.Collection ? true : (bool?)null,
+                // Depot Collect flow is for shop handover only. An alternative-address stop needs signed delivery
+                // (even if Delivered By was left as Collect). Supplier pickups stay on Collected (no signature).
+                Collection = !supplierPickup && !hasAltAddress && row.Collection ? true : (bool?)null,
                 SupplierPickup = supplierPickup ? true : (bool?)null
             };
         }
@@ -662,7 +665,8 @@ namespace TrackerSQL.Managers
             string receivedBy = (item.ReceivedBy ?? string.Empty).Trim();
             string reason = (item.Reason ?? string.Empty).Trim();
             string missingItems = (item.MissingItems ?? string.Empty).Trim();
-            bool supplierPickup = MobileApiSettingsManager.IsSupplierPickupContact(order.ContactTypeId);
+            bool hasAltAddress = order.DeliverToAddressId is int altId && altId > 0;
+            bool supplierPickup = !hasAltAddress && MobileApiSettingsManager.IsSupplierPickupContact(order.ContactTypeId);
             if (outcome == OutcomeDelivered && receivedBy.Length == 0 && signature == null && reason.Length == 0
                 && !supplierPickup)
             {
@@ -674,7 +678,8 @@ namespace TrackerSQL.Managers
                 reason = "Collected";
             // Handed over at the depot: where the phone is says nothing about the client or the route.
             // Supplier pickups are not depot client collections even when Delivered By is Collect.
-            bool collection = !supplierPickup && order.DeliveryById.HasValue
+            // Alternative-address orders are deliveries (signed POD), not depot collections.
+            bool collection = !supplierPickup && !hasAltAddress && order.DeliveryById.HasValue
                 && new PersonsRepository().GetDeliveryType(order.DeliveryById.Value) == DeliveryTypes.Collect;
             bool notAtClient = outcome == OutcomeDelivered
                 && (collection || supplierPickup || IsNotAtClientOption(reason));

@@ -14,6 +14,7 @@ namespace TrackerSQL.Pages
         protected global::System.Web.UI.WebControls.Panel pnlContacts;
         protected global::System.Web.UI.WebControls.DropDownList ddlFilterBy;
         protected global::System.Web.UI.WebControls.TextBox tbxFilterBy;
+        protected global::System.Web.UI.WebControls.DropDownList ddlContactTypeFilter;
         protected global::System.Web.UI.WebControls.Button btnGon;
         protected global::System.Web.UI.WebControls.Button btnReset;
         protected global::System.Web.UI.WebControls.DropDownList ddlContactEnabled;

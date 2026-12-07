@@ -171,7 +171,8 @@ API Tester → **Check API tables**. Idempotent. No existing table is altered.
   out), and the app then shows a third button next to Mine (person icon) and Everyone (people icon): a hand icon with no
   words (Mine / Everyone labels show on wider screens, icons only on a phone). Collection stops carry `collection: true`, are numbered by
   client name (no route planning, road times or expected times). Collected / Not collected preselects the "collected by the client" outcome (Not at
-  client, needs a name) so the name, terms tick and signature are ready. On sync an order delivered by a COLLECT person
+  client, needs a name) so the name, terms tick and signature are ready. Orders with a deliver-to / alternative address never get
+  `collection: true` (they need signed delivery at that site even if Delivered By was left as Collect). On sync an order delivered by a COLLECT person
   is always stored Not at the client and never records a delivery-order visit, whatever outcome was chosen.
 - **Alternative person (0.5.6):** each stop may include `altContactName` (contact's alternative first + last name from
   Contact Details, omitted when blank or the same as `contactName`). On **Collected**, the capture screen shows name chips

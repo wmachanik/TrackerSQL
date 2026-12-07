@@ -1767,33 +1767,21 @@ namespace TrackerSQL.Pages
             BindDeliverToOrderDropdown(contactId, null);
             ApplyScheduleDatesForSelection(contactId, ReadDeliverToAddressIdFromControls());
 
-            Contact contact = new ContactsRepository().GetById(contactId);
-            bool supplierPickup = contact != null
-                && MobileApiSettingsManager.IsSupplierPickupContact(contact.ContactTypeID);
-
             var prefs = new TrackerTools().RetrieveCustomerPrefs(contactId);
-            int deliveryId;
-            if (supplierPickup)
-            {
-                deliveryId = SystemConstants.DeliveryConstants.CollectionID;
-            }
-            else
-            {
-                deliveryId = prefs.PreferredDeliveryByID > 0
-                    ? prefs.PreferredDeliveryByID
-                    : SystemConstants.DeliveryConstants.DefaultDeliveryPersonID;
+            int deliveryId = prefs.PreferredDeliveryByID > 0
+                ? prefs.PreferredDeliveryByID
+                : SystemConstants.DeliveryConstants.DefaultDeliveryPersonID;
 
-                DateTime deliveryDate;
-                if (!DateTime.TryParse(tbxRequiredByDate.Text, out deliveryDate))
-                    deliveryDate = TimeZoneUtils.Now().Date;
-                int dayOfWeek = (int)(deliveryDate.DayOfWeek + 1);
-                if (!IsNormalDeliveryDoW(deliveryId, dayOfWeek))
-                {
-                    deliveryId = SystemConstants.DeliveryConstants.DefaultDeliveryPersonID;
-                    if (!string.IsNullOrEmpty(tbxNotes.Text))
-                        tbxNotes.Text += " ";
-                    tbxNotes.Text += "Default delivery person changed due to day-of-week.";
-                }
+            DateTime deliveryDate;
+            if (!DateTime.TryParse(tbxRequiredByDate.Text, out deliveryDate))
+                deliveryDate = TimeZoneUtils.Now().Date;
+            int dayOfWeek = (int)(deliveryDate.DayOfWeek + 1);
+            if (!IsNormalDeliveryDoW(deliveryId, dayOfWeek))
+            {
+                deliveryId = SystemConstants.DeliveryConstants.DefaultDeliveryPersonID;
+                if (!string.IsNullOrEmpty(tbxNotes.Text))
+                    tbxNotes.Text += " ";
+                tbxNotes.Text += "Default delivery person changed due to day-of-week.";
             }
 
             PreferredDeliveryPersonId = deliveryId;
@@ -2008,11 +1996,32 @@ namespace TrackerSQL.Pages
                 return;
 
             ContactDeliverToAddress row = new ContactDeliverToAddressRepository().GetById(id);
+            int? nextDriver = null;
             if (row?.ToBeDeliveredByID is int personId && personId > 0)
+                nextDriver = personId;
+            else
             {
-                PreferredDeliveryPersonId = personId;
-                BindDeliveryPersonDropdown(forceRebind: false, preservePersonId: personId);
-                ListItem item = ddlToBeDeliveredBy?.Items.FindByValue(personId.ToString());
+                // Alternative address with no driver of its own: leave Collect (shop) so the stop is a signed delivery.
+                int? currentBy = null;
+                if (TryGetListControlValue(ddlToBeDeliveredBy, out string byRaw)
+                    && int.TryParse(byRaw, out int byId) && byId > 0)
+                    currentBy = byId;
+                else if (PreferredDeliveryPersonId.HasValue && PreferredDeliveryPersonId.Value > 0)
+                    currentBy = PreferredDeliveryPersonId;
+                if (DeliveryOnBehalfManager.IsCollectDeliveryPerson(currentBy))
+                {
+                    int resolved = DeliveryOnBehalfManager.ResolveNonCollectDriver(
+                        row?.AreaID is int area && area > 0 ? area : (int?)null);
+                    if (resolved > 0)
+                        nextDriver = resolved;
+                }
+            }
+
+            if (nextDriver.HasValue && nextDriver.Value > 0)
+            {
+                PreferredDeliveryPersonId = nextDriver;
+                BindDeliveryPersonDropdown(forceRebind: false, preservePersonId: nextDriver.Value);
+                ListItem item = ddlToBeDeliveredBy?.Items.FindByValue(nextDriver.Value.ToString());
                 if (item != null)
                 {
                     ddlToBeDeliveredBy.ClearSelection();

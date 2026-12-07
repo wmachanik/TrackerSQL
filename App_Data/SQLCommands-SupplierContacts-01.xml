@@ -9,7 +9,8 @@
   - Ensures Contact Types "Supplier" exists
   - Adds ContactTypesTbl.DriverCollectionOnly when missing (Lookups → Contact Types → Collection only)
   - Ticks Collection only on Supplier
-  - Sets contact type Supplier on Zuka, Marunic, Float, Cape Coffee (not Cape Coffee Beans — that is a client)
+  - Sets contact type Supplier on Zuka, Marunic, Float and exactly "Cape Coffee"
+    (not Cape Coffee Beans or The Cape Coffee Co — those are clients)
 -->
 <root>
   <command type="select">
@@ -20,7 +21,7 @@
       WHERE c.CompanyName LIKE N'%Zuka%'
          OR c.CompanyName LIKE N'%Marunic%'
          OR c.CompanyName LIKE N'%Float%'
-         OR (c.CompanyName LIKE N'%Cape Coffee%' AND c.CompanyName NOT LIKE N'%Beans%')
+         OR LTRIM(RTRIM(c.CompanyName)) = N'Cape Coffee'
       ORDER BY c.CompanyName;
     ]]>
   </command>
@@ -84,7 +85,7 @@
                     CompanyName LIKE N'%Zuka%'
                     OR CompanyName LIKE N'%Marunic%'
                     OR CompanyName LIKE N'%Float%'
-                    OR (CompanyName LIKE N'%Cape Coffee%' AND CompanyName NOT LIKE N'%Beans%')
+                    OR LTRIM(RTRIM(CompanyName)) = N'Cape Coffee'
                 );
           END
       END
@@ -107,7 +108,7 @@
       WHERE c.CompanyName LIKE N'%Zuka%'
          OR c.CompanyName LIKE N'%Marunic%'
          OR c.CompanyName LIKE N'%Float%'
-         OR (c.CompanyName LIKE N'%Cape Coffee%' AND c.CompanyName NOT LIKE N'%Beans%')
+         OR LTRIM(RTRIM(c.CompanyName)) = N'Cape Coffee'
       ORDER BY c.CompanyName;
     ]]>
   </command>

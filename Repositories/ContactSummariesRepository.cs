@@ -23,6 +23,8 @@ namespace TrackerSQL.Repositories
             {"AreaName","a.AreaName"},
             {"EquipTypesTbl.EquipTypeName","e.EquipTypeName"},
             {"ContactsTbl.MachineSN","c.EquipentSN"},
+            {"ContactTypesTbl.ContactTypeDesc","ct.ContactTypeDesc"},
+            {"ContactType","ct.ContactTypeDesc"},
             {"ContactID","c.ContactID"}
         };
 
@@ -36,11 +38,13 @@ namespace TrackerSQL.Repositories
             {
                 string sql = @"SELECT c.ContactID, c.CompanyName, c.ContactFirstName, c.ContactLastName,
                                   a.AreaName, c.PhoneNumber, c.EmailAddress, p.Abbreviation AS DeliveryBy,
-                                  e.EquipTypeName, c.EquipentSN AS MachineSN, c.AutoFulfill, c.Enabled
+                                  e.EquipTypeName, c.EquipentSN AS MachineSN, c.AutoFulfill, c.Enabled,
+                                  ct.ContactTypeDesc AS ContactType
                                FROM ContactsTbl c
                                LEFT OUTER JOIN PeopleTbl p ON c.PreferredAgentID = p.PersonID
                                LEFT OUTER JOIN AreasTbl a ON c.AreaID = a.AreaID
-                               LEFT OUTER JOIN EquipTypesTbl e ON c.EquipTypeID = e.EquipTypeID";
+                               LEFT OUTER JOIN EquipTypesTbl e ON c.EquipTypeID = e.EquipTypeID
+                               LEFT OUTER JOIN ContactTypesTbl ct ON c.ContactTypeID = ct.ContactTypeID";
 
                 var whereParts = new List<string>();
                 if (isEnabled == 0) whereParts.Add("c.Enabled = 0");
@@ -84,6 +88,7 @@ namespace TrackerSQL.Repositories
                                 DeliveryBy = rdr["DeliveryBy"] as string ?? string.Empty,
                                 EquipTypeName = rdr["EquipTypeName"] as string ?? string.Empty,
                                 MachineSN = rdr["MachineSN"] as string ?? string.Empty,
+                                ContactType = rdr["ContactType"] as string ?? string.Empty,
                                 autofulfill = rdr["AutoFulfill"] != DBNull.Value && Convert.ToBoolean(rdr["AutoFulfill"]),
                                 enabled = rdr["Enabled"] != DBNull.Value && Convert.ToBoolean(rdr["Enabled"])
                             });

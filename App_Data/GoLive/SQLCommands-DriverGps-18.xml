@@ -46,7 +46,7 @@
                     CompanyName LIKE N'%Zuka%'
                     OR CompanyName LIKE N'%Marunic%'
                     OR CompanyName LIKE N'%Float%'
-                    OR (CompanyName LIKE N'%Cape Coffee%' AND CompanyName NOT LIKE N'%Beans%')
+                    OR LTRIM(RTRIM(CompanyName)) = N'Cape Coffee'
                 );
           END
       END

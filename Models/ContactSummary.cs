@@ -19,6 +19,7 @@ namespace TrackerSQL.Models
         public string DeliveryBy { get; set; }          // Abbreviation of preferred agent
         public string EquipTypeName { get; set; }
         public string MachineSN { get; set; }
+        public string ContactType { get; set; }
         public bool autofulfill { get; set; }
         public bool enabled { get; set; }
     }

@@ -2,6 +2,26 @@
 
 Release notes for shipped TrackerSQL versions. Newest first.
 
+## 3.0.4.9 — 2026-12-07
+
+**Quaffee Driver:** 0.5.14 (supplier pickup confirms Collected with no signature; an alternative address is still a signed delivery; the app offers a newer web or APK version once).
+
+### Features
+
+- **Contacts: search by Contact Type** — **Filter by → Contact Type** shows a list of contact types instead of the search box; choosing one lists those contacts straight away. New sortable **Contact Type** column.
+
+### Fixed
+
+- **Supplier is not a collection** — A new order for a supplier contact uses the delivery person stored on the contact. Collection stays for customers who collect from the shop.
+- **Driver tracking** — Loading a delivery day no longer fails with "ORDER BY items must appear in the select list if SELECT DISTINCT is specified."
+- **Publish missed SQL packs** — `SQLCommands-ClientMail-02.xml` (Send History table) and several GoLive / Archive packs were not in `TrackerSQL.csproj`, so Publish left them out. All `App_Data` SQL packs now publish.
+- **Driver alt-address POD** — Orders with a deliver-to / alternative address no longer use the **Collected** flow, either when Delivered By was left as Collect (shop) or when the customer's contact type is Collection only (e.g. Supplier delivering on their behalf to Vredehoek Spar). The app shows **Delivered** with signature; Order Detail and save also move Collect off those orders onto the alt address driver (or area / system default).
+- **Supplier tagging packs** — `SQLCommands-DriverGps-17.xml`, `-18.xml` and `SQLCommands-SupplierContacts-01.xml` (and GoLive copies) match exactly **Cape Coffee**, so **The Cape Coffee Co** (a client) is no longer re-tagged Supplier. DriverGps-17 also had a missing bracket that could tag every contact with no contact type as Supplier.
+
+### Go-live notes
+
+- Set live `Web.config` **`Version` → 3.0.4.9**. Publish `bin\TrackerSQL.dll`. Also publish `Pages/Contacts.aspx` (+ code-behind) and the updated `App_Data` supplier SQL packs if those contacts need retagging. `driver/` is Quaffee Driver **0.5.14** (hard-refresh `/driver/`). No new appSetting.
+
 ## 3.0.4.8 — 2026-12-01
 
 **Quaffee Driver:** 0.5.14 (unchanged).

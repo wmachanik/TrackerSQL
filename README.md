@@ -4,7 +4,7 @@
 **Last Updated:** 2026-06-15 (page migration phase documented)  
 **Purpose:** Current migration guide for replacing legacy `TrackerSQL.Controls`, `TrackerDb`, OleDb/ObjectDataSource patterns, and old Access naming with the new SQL Server repository/model/manager/page structure.
 
-> **Current state (2026-12-01):** **3.0.4.8** (Delivery days follow the area prep table; Quaffee Driver **0.5.14** unchanged). Full notes: [CHANGELOG.md](CHANGELOG.md). Deploying and config: [Documentation/DEPLOYMENT_AND_CONFIG.md](Documentation/DEPLOYMENT_AND_CONFIG.md). Mobile API and driver app: [Documentation/MOBILE_API_AND_DRIVER_APP.md](Documentation/MOBILE_API_AND_DRIVER_APP.md). Rules: [Documentation/HARD_PROJECT_RULES.md](Documentation/HARD_PROJECT_RULES.md).
+> **Current state (2026-12-07):** **3.0.4.9** (Supplier stops use the contact's delivery person; contact-type search; Quaffee Driver **0.5.14**). Full notes: [CHANGELOG.md](CHANGELOG.md). Deploying and config: [Documentation/DEPLOYMENT_AND_CONFIG.md](Documentation/DEPLOYMENT_AND_CONFIG.md). Mobile API and driver app: [Documentation/MOBILE_API_AND_DRIVER_APP.md](Documentation/MOBILE_API_AND_DRIVER_APP.md). Rules: [Documentation/HARD_PROJECT_RULES.md](Documentation/HARD_PROJECT_RULES.md).
 >
 > **Fresh clone:** real config files are not in git (the repo is public). Copy `Web.config.example` → `Web.config` (and `web.live.config.example` / `Web.Release.config.example` if deploying) and fill in the real passwords.
 

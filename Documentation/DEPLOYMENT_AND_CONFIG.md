@@ -83,6 +83,7 @@ to upload are in `CHANGELOG.md`.
 
 | Version | Config changes |
 |---------|----------------|
+| 3.0.4.9 | `Version` → **3.0.4.9** only. No new schema pack. Re-run the supplier SQL packs only if contacts were tagged too widely (see changelog). Quaffee Driver **0.5.14**. |
 | 3.0.4.8 | `Version` → **3.0.4.8** only. Schema pack **`SQLCommands-DriverGps-19.xml`** (`MobileApiSettingsTbl.AutoInviteQuaffeeLover`, default on). Quaffee Driver **0.5.14** unchanged. |
 | 3.0.3.11 | `Version` → **3.0.3.11** only. Schema packs **`SQLCommands-DriverGps-12.xml` through `-15.xml`** (walk-in order site, alt Created/LastUsed, **AltAddressKindsTbl**, **Sundry/Ad hoc**). Quaffee Driver **0.5.8** unchanged. See [RELEASE-3.0.3.11.md](RELEASE-3.0.3.11.md). |
 | 3.0.3.9 | `Version` → 3.0.3.9 only. Schema pack `SQLCommands-DriverGps-10.xml` (deliver-to **CellNumber**). Rebuilt `driver/` (0.5.8) and `Downloads/QuaffeeDriver.json` (APK when shipped). |

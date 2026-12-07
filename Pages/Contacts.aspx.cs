@@ -18,11 +18,15 @@ namespace TrackerSQL.Pages
         private const string CONST_WHERECLAUSE_SESSIONVAR = "ContactSummaryWhereFilter";
         private const string CONST_SORTEXPRESSION_VIEWSTATE = "ContactsSortExpression";
         private const string CONST_FILTER_COOKIE = "TrackerContactsFilter";
+        private const string CONST_CONTACT_TYPE_FIELD = "ContactTypesTbl.ContactTypeDesc";
+
+        private bool IsContactTypeMode => ddlFilterBy.SelectedValue == CONST_CONTACT_TYPE_FIELD;
 
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
+                BindContactTypeFilter();
                 if (Request.QueryString["CompanyName"] != null)
                 {
                     tbxFilterBy.Text = Request.QueryString["CompanyName"].ToString();
@@ -35,6 +39,7 @@ namespace TrackerSQL.Pages
                     RestoreFilterFromCookie();
                 }
 
+                ApplyContactTypeMode();
                 ViewState[CONST_SORTEXPRESSION_VIEWSTATE] = "CompanyName";
                 BindContactsGrid();
             }
@@ -109,8 +114,72 @@ namespace TrackerSQL.Pages
             BindContactsGrid();
         }
 
+        /// <summary>Contact types for the Contact Type filter; the description is both text and value.</summary>
+        private void BindContactTypeFilter()
+        {
+            ddlContactTypeFilter.Items.Clear();
+            ddlContactTypeFilter.Items.Add(new ListItem("- Choose Contact Type -", string.Empty));
+            try
+            {
+                foreach (var t in new ContactTypesRepository().GetAll("ContactTypeDesc") ?? new System.Collections.Generic.List<Models.ContactType>())
+                {
+                    string desc = (t.ContactTypeDesc ?? string.Empty).Trim();
+                    if (desc.Length > 0 && ddlContactTypeFilter.Items.FindByValue(desc) == null)
+                        ddlContactTypeFilter.Items.Add(new ListItem(desc, desc));
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.WriteLog(SystemConstants.LogTypes.System, "Contacts BindContactTypeFilter error: " + ex.Message);
+            }
+        }
+
+        /// <summary>Contact Type shows the type list instead of the search text box.</summary>
+        private void ApplyContactTypeMode()
+        {
+            bool typeMode = IsContactTypeMode;
+            tbxFilterBy.Visible = !typeMode;
+            ddlContactTypeFilter.Visible = typeMode;
+            if (!typeMode)
+                return;
+
+            ddlContactTypeFilter.ClearSelection();
+            ListItem pick = ddlContactTypeFilter.Items.FindByValue((tbxFilterBy.Text ?? string.Empty).Trim());
+            if (pick != null)
+                pick.Selected = true;
+        }
+
+        protected void ddlFilterBy_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (IsContactTypeMode)
+                tbxFilterBy.Text = string.Empty;
+            ApplyContactTypeMode();
+            upnlContactSummary.Update();
+        }
+
+        protected void ddlContactTypeFilter_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            string type = ddlContactTypeFilter.SelectedValue;
+            tbxFilterBy.Text = type;
+            Session[CONST_WHERECLAUSE_SESSIONVAR] = string.IsNullOrEmpty(type)
+                ? string.Empty
+                : BuildWhereClause(CONST_CONTACT_TYPE_FIELD, type);
+            SaveFilterCookie();
+            gvContacts.PageIndex = 0;
+            BindContactsGrid();
+            upnlContactSummary.Update();
+        }
+
         protected void btnGon_Click(object sender, EventArgs e)
         {
+            if (IsContactTypeMode)
+            {
+                ddlContactTypeFilter_SelectedIndexChanged(sender, e);
+                if (string.IsNullOrEmpty(ddlContactTypeFilter.SelectedValue))
+                    SetFilterStatus("Choose a contact type.", true);
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(tbxFilterBy.Text))
             {
                 SetFilterStatus("Type something to search for, then click Go.", true);
@@ -147,6 +216,9 @@ namespace TrackerSQL.Pages
             if (filterField == "ContactID")
                 return int.TryParse(filterValue, out int contactId) ? $"ContactID = {contactId}" : null;
 
+            if (filterField == CONST_CONTACT_TYPE_FIELD)
+                return $"{filterField} = '{filterValue}'";
+
             if (!filterValue.StartsWith("%"))
                 filterValue = "%" + filterValue + "%";
             return $"{filterField} LIKE '{filterValue}'";
@@ -157,6 +229,7 @@ namespace TrackerSQL.Pages
             Session[CONST_WHERECLAUSE_SESSIONVAR] = string.Empty;
             ddlFilterBy.SelectedIndex = 0;
             tbxFilterBy.Text = string.Empty;
+            ApplyContactTypeMode();
             SaveFilterCookie();
             gvContacts.PageIndex = 0;
             BindContactsGrid();

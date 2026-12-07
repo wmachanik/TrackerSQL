@@ -1896,7 +1896,7 @@ LEFT JOIN ContactsTbl c ON c.ContactID = o.ContactID"
                 + WalkInOrderSite.AreaJoinSql("wa") + @"
 LEFT JOIN PeopleTbl p ON p.PersonID = " + effectiveBy + @"
 WHERE CAST(o.RequiredByDate AS DATE) = @Date
-ORDER BY " + effectiveBy + @", c.CompanyName, o.OrderID";
+ORDER BY ToBeDeliveredByID, c.CompanyName, o.OrderID";
 
             var ps = new List<DBParameter>
             {

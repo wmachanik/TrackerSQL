@@ -405,11 +405,16 @@ namespace TrackerSQL.Repositories
             public int? DeliveryById;
             public DateTime? RequiredByDate;
             public int? ContactTypeId;
+            public int? DeliverToAddressId;
         }
 
         public OrderBrief GetOrderBrief(int orderId)
         {
-            var list = Query(@"SELECT o.OrderID, o.ContactID, o.Done, o.ToBeDeliveredByID, o.RequiredByDate, c.ContactTypeID
+            string deliverToCol = OrdersRepository.HasDeliverToAddressIdColumn()
+                ? ", o.DeliverToAddressID"
+                : ", CAST(NULL AS INT) AS DeliverToAddressID";
+            var list = Query(@"SELECT o.OrderID, o.ContactID, o.Done, o.ToBeDeliveredByID, o.RequiredByDate, c.ContactTypeID"
+                + deliverToCol + @"
 FROM OrdersTbl o LEFT JOIN ContactsTbl c ON c.ContactID = o.ContactID WHERE o.OrderID = @OrderID",
                 r => new OrderBrief
                 {
@@ -418,7 +423,8 @@ FROM OrdersTbl o LEFT JOIN ContactsTbl c ON c.ContactID = o.ContactID WHERE o.Or
                     Done = Bool(r, "Done"),
                     DeliveryById = NInt(r, "ToBeDeliveredByID"),
                     RequiredByDate = NDate(r, "RequiredByDate"),
-                    ContactTypeId = NInt(r, "ContactTypeID")
+                    ContactTypeId = NInt(r, "ContactTypeID"),
+                    DeliverToAddressId = NInt(r, "DeliverToAddressID")
                 }, P("@OrderID", orderId, DbType.Int32));
             return list.Count > 0 ? list[0] : null;
         }
